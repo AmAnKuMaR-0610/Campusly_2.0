@@ -1,11 +1,10 @@
-export type EventCategory = 'technical' | 'cultural' | 'hardware' | 'sports';
-
-export interface SquadPost {
-  id: string;
-  author: string;
-  roleNeeded: string;
-  contact: string;
-}
+export type EventCategory = 
+  | 'technical' 
+  | 'cultural' 
+  | 'hardware' 
+  | 'sports' 
+  | 'volunteering' 
+  | 'recruitment';
 
 export interface Coordinator {
   name: string;
@@ -33,10 +32,9 @@ export interface CampusEvent {
   fullDesc: string;
   eligibility: string;
   entryFee: string;
-  posterBg: string; // Tailwind gradient / brutalist color accent
+  posterBg: string;
   coordinators: Coordinator[];
   prerequisites?: string[];
-  squadPosts?: SquadPost[];
 }
 
 export interface Club {
@@ -57,5 +55,4 @@ export interface ActivityItem {
   date: string;
   points: number;
   status: 'verified' | 'pending' | 'rejected';
-  certificateUrl?: string;
 }

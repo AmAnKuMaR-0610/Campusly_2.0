@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { 
-  X, Calendar, Clock, MapPin, Sparkles, Users, 
-  AlertTriangle, ShieldCheck, CheckCircle2, Ticket 
+  X, Calendar, Clock, MapPin, Sparkles, AlertTriangle, 
+  ShieldCheck, CheckCircle2, Ticket 
 } from 'lucide-react';
 import type { CampusEvent } from '../types';
 
@@ -24,7 +24,6 @@ export default function EventDetailModal({
     event.isRegistered ? 'details' : 'register'
   );
   
-  // Registration form inputs
   const [usn, setUsn] = useState('1BM22CS142');
   const [name, setName] = useState('Rahul S.');
   const [teamName, setTeamName] = useState('');
@@ -37,22 +36,25 @@ export default function EventDetailModal({
       onConfirmRegistration(event.id, { usn, name });
       setIsSubmitting(false);
       onClose();
-    }, 400);
+    }, 350);
   };
 
   const isSoldOut = event.seatsLeft === 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={onClose}
+    >
       <div 
-        className="bg-white border-brutal border-ink rounded-brutal-lg shadow-brutal-lg w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-white border-brutal border-ink rounded-brutal-lg shadow-brutal-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Poster Header */}
         <div className={`relative bg-gradient-to-br ${event.posterBg} p-6 text-white border-b-brutal border-ink shrink-0`}>
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 bg-white/90 hover:bg-white text-ink p-1.5 rounded-brutal-sm border border-ink shadow-brutal-sm transition-all"
+            className="absolute top-4 right-4 bg-white/90 hover:bg-white text-ink p-1.5 rounded-brutal-sm border-brutal border-ink shadow-brutal-sm transition-all"
           >
             <X size={16} />
           </button>
@@ -61,23 +63,23 @@ export default function EventDetailModal({
             <span className="bg-white text-ink px-2 py-0.5 rounded-brutal-sm border border-ink">
               {event.club}
             </span>
-            <span className="bg-ink/60 backdrop-blur-md px-2 py-0.5 rounded-brutal-sm border border-white/20">
+            <span className="bg-ink/60 px-2 py-0.5 rounded-brutal-sm border border-white/20">
               {event.category}
             </span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-black font-display tracking-tight text-white leading-tight">
+          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight">
             {event.title}
           </h2>
 
-          <div className="flex flex-wrap items-center gap-3 mt-4 text-xs font-mono text-white/90">
-            <span className="flex items-center gap-1 bg-black/30 px-2.5 py-1 rounded border border-white/20">
+          <div className="flex flex-wrap items-center gap-2 mt-4 text-xs font-mono text-white/90">
+            <span className="flex items-center gap-1 bg-black/40 px-2.5 py-1 rounded-brutal-sm border border-white/20">
               <Calendar size={13} /> {event.displayDate.month} {event.displayDate.day}, 2026
             </span>
-            <span className="flex items-center gap-1 bg-black/30 px-2.5 py-1 rounded border border-white/20">
+            <span className="flex items-center gap-1 bg-black/40 px-2.5 py-1 rounded-brutal-sm border border-white/20">
               <Clock size={13} /> {event.time}
             </span>
-            <span className="flex items-center gap-1 bg-black/30 px-2.5 py-1 rounded border border-white/20">
+            <span className="flex items-center gap-1 bg-black/40 px-2.5 py-1 rounded-brutal-sm border border-white/20">
               <MapPin size={13} /> {event.venue}
             </span>
           </div>
@@ -103,66 +105,64 @@ export default function EventDetailModal({
           </button>
         </div>
 
-        {/* Scrollable Body */}
+        {/* Modal Scroll Body */}
         <div className="p-6 overflow-y-auto space-y-6 text-sm">
           {activeTab === 'details' ? (
             <>
-              {/* Seat & Points Ribbon */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {/* Capacity & Score Metrics */}
+              <div className="grid grid-cols-3 gap-3">
                 <div className="p-3 border-brutal border-ink rounded-brutal-sm bg-canvas">
-                  <span className="text-[10px] font-mono font-bold text-zinc-500 block uppercase">Capacity</span>
-                  <span className="text-base font-bold font-mono text-ink mt-0.5 block">
+                  <span className="text-[10px] font-mono font-bold text-zinc-500 uppercase block">Availability</span>
+                  <span className="text-sm sm:text-base font-bold font-mono text-ink mt-0.5 block">
                     {event.seatsLeft} / {event.totalSeats} Left
                   </span>
                 </div>
                 <div className="p-3 border-brutal border-ink rounded-brutal-sm bg-category-sportsBg">
-                  <span className="text-[10px] font-mono font-bold text-emerald-800 block uppercase">AICTE Score</span>
-                  <span className="text-base font-bold font-mono text-emerald-950 mt-0.5 flex items-center gap-1">
-                    <Sparkles size={14} /> +{event.points} Points
+                  <span className="text-[10px] font-mono font-bold text-emerald-800 uppercase block">Activity Score</span>
+                  <span className="text-sm sm:text-base font-bold font-mono text-emerald-950 mt-0.5 flex items-center gap-1">
+                    <Sparkles size={14} /> +{event.points} Pts
                   </span>
                 </div>
-                <div className="p-3 border-brutal border-ink rounded-brutal-sm bg-canvas col-span-2 sm:col-span-1">
-                  <span className="text-[10px] font-mono font-bold text-zinc-500 block uppercase">Entry Fee</span>
-                  <span className="text-base font-bold font-mono text-ink mt-0.5 block">
+                <div className="p-3 border-brutal border-ink rounded-brutal-sm bg-canvas">
+                  <span className="text-[10px] font-mono font-bold text-zinc-500 uppercase block">Entry</span>
+                  <span className="text-sm sm:text-base font-bold font-mono text-ink mt-0.5 block">
                     {event.entryFee}
                   </span>
                 </div>
               </div>
 
-              {/* Clash Notice in Details */}
+              {/* Clash Notice */}
               {hasClash && (
                 <div className="p-3 bg-action-warningBg border-brutal border-ink rounded-brutal-sm text-xs text-amber-950">
-                  <div className="flex items-center gap-1.5 font-bold mb-1">
-                    <AlertTriangle size={14} className="text-amber-800" />
+                  <div className="flex items-center gap-1.5 font-bold mb-1 text-amber-900">
+                    <AlertTriangle size={14} />
                     <span>TIMING OVERLAP DETECTED</span>
                   </div>
-                  <p className="text-[11px] leading-relaxed text-amber-900">
+                  <p className="text-[11px] leading-relaxed text-amber-800">
                     This event clashes with your existing schedule on {event.displayDate.month} {event.displayDate.day}. 
-                    Registering will create duplicate commitments on your calendar.
+                    You may still proceed with registration if you wish.
                   </p>
                 </div>
               )}
 
-              {/* Event Description */}
               <div>
                 <h4 className="font-bold text-ink mb-1.5 text-xs font-mono uppercase tracking-wider">
-                  About The Event
+                  Event Brief
                 </h4>
                 <p className="text-zinc-600 leading-relaxed text-xs sm:text-sm">
                   {event.fullDesc}
                 </p>
               </div>
 
-              {/* Eligibility & Prerequisites */}
-              <div className="space-y-2">
-                <h4 className="font-bold text-ink text-xs font-mono uppercase tracking-wider">
+              <div>
+                <h4 className="font-bold text-ink mb-1.5 text-xs font-mono uppercase tracking-wider">
                   Eligibility & Guidelines
                 </h4>
                 <p className="text-xs font-mono bg-zinc-100 p-2.5 rounded-brutal-sm border border-zinc-300 text-zinc-700">
                   📌 {event.eligibility}
                 </p>
                 {event.prerequisites && (
-                  <ul className="list-disc list-inside text-xs text-zinc-600 space-y-1 pl-1">
+                  <ul className="list-disc list-inside text-xs text-zinc-600 space-y-1 mt-2 pl-1">
                     {event.prerequisites.map((req, i) => (
                       <li key={i}>{req}</li>
                     ))}
@@ -170,10 +170,9 @@ export default function EventDetailModal({
                 )}
               </div>
 
-              {/* Coordinators Contact */}
               <div>
                 <h4 className="font-bold text-ink mb-2 text-xs font-mono uppercase tracking-wider">
-                  Event Organizers
+                  Organizers
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {event.coordinators.map((c, idx) => (
@@ -186,16 +185,15 @@ export default function EventDetailModal({
               </div>
             </>
           ) : (
-            /* Registration Tab */
             <div>
               {event.isRegistered ? (
                 <div className="text-center py-8 space-y-3">
                   <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center border-brutal border-ink shadow-brutal-sm">
                     <CheckCircle2 size={24} />
                   </div>
-                  <h3 className="font-bold text-lg">You are Registered!</h3>
+                  <h3 className="font-bold text-lg">Registration Confirmed</h3>
                   <p className="text-xs text-zinc-500 max-w-sm mx-auto font-mono">
-                    Your attendance badge is linked to USN <strong>{usn}</strong>. +{event.points} AICTE Activity Points will be credited post attendance scan.
+                    Linked to student USN <strong>{usn}</strong>. Attendance scan grants +{event.points} AICTE Activity Points.
                   </p>
                   <button
                     onClick={() => onConfirmRegistration(event.id, { usn, name })}
@@ -220,7 +218,7 @@ export default function EventDetailModal({
                     <div className="p-3 bg-action-warningBg border-brutal border-ink rounded-brutal-sm text-xs text-amber-950 flex items-start gap-2">
                       <AlertTriangle size={15} className="text-amber-800 shrink-0 mt-0.5" />
                       <span>
-                        <strong>Note:</strong> You have a registered event at this time. Proceeding will confirm your registration despite the schedule conflict.
+                        Note: You have a registered event at this time.
                       </span>
                     </div>
                   )}
@@ -237,7 +235,7 @@ export default function EventDetailModal({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-mono font-bold mb-1">College USN</label>
+                      <label className="block text-xs font-mono font-bold mb-1">USN</label>
                       <input
                         type="text"
                         required
@@ -249,7 +247,7 @@ export default function EventDetailModal({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-mono font-bold mb-1">Institutional Email</label>
+                    <label className="block text-xs font-mono font-bold mb-1">College Email</label>
                     <input
                       type="email"
                       disabled
@@ -260,7 +258,7 @@ export default function EventDetailModal({
 
                   {event.eligibility.includes('Teams') && (
                     <div>
-                      <label className="block text-xs font-mono font-bold mb-1">Squad / Team Name (Optional)</label>
+                      <label className="block text-xs font-mono font-bold mb-1">Team Name (Optional)</label>
                       <input
                         type="text"
                         placeholder="e.g. ByteForce"
@@ -289,7 +287,7 @@ export default function EventDetailModal({
           )}
         </div>
 
-        {/* Modal Footer (when on Details tab) */}
+        {/* Modal Footer */}
         {activeTab === 'details' && (
           <div className="p-4 border-t border-zinc-200 bg-zinc-50 flex items-center justify-between shrink-0">
             <span className="text-xs font-mono text-zinc-600">
@@ -297,7 +295,7 @@ export default function EventDetailModal({
             </span>
             <button
               onClick={() => setActiveTab('register')}
-              className={`font-mono text-xs font-bold py-2 px-5 rounded-brutal border-brutal border-ink shadow-brutal transition-all ${
+              className={`font-mono text-xs font-bold py-2.5 px-5 rounded-brutal border-brutal border-ink shadow-brutal transition-all ${
                 event.isRegistered 
                   ? 'bg-category-sports text-white hover:bg-emerald-600' 
                   : isSoldOut 
@@ -305,7 +303,7 @@ export default function EventDetailModal({
                   : 'bg-action-primary text-white hover:bg-action-primaryHover'
               }`}
             >
-              {event.isRegistered ? 'View Registration Details' : isSoldOut ? 'Sold Out' : 'Register Now →'}
+              {event.isRegistered ? 'View Registration' : isSoldOut ? 'Sold Out' : 'Register Now →'}
             </button>
           </div>
         )}
