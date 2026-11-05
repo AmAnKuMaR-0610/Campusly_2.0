@@ -1,217 +1,202 @@
-import { useState, useEffect } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
-import { Search, Sun, Moon, Calendar, Compass, Award, Users, Bell, Settings } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
+import { 
+  Compass, Calendar, Award, Users, 
+  Bell, Settings, Moon, Sun, Search, BookOpen
+} from 'lucide-react';
+import AccountSettingsModal from '../components/AccountSettingsModal';
 
 export default function DashboardLayout() {
-  const [darkMode, setDarkMode] = useState(false);
-
-  useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, [darkMode]);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   return (
-    <div className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${darkMode ? 'bg-[#0f1115] text-[#ededed]' : 'bg-canvas text-ink'}`}>
-      
-      {/* 1. TOP NAVBAR */}
-      <header className={`h-16 px-6 border-b-brutal border-ink sticky top-0 z-30 flex items-center justify-between transition-colors ${darkMode ? 'bg-[#181a20] border-zinc-700' : 'bg-white'}`}>
-        
-        {/* Left: Brand */}
+    <div className={`min-h-screen ${isDarkMode ? 'dark bg-zinc-950 text-zinc-100' : 'bg-[#F7F6F2] text-[#2b2622]'} flex flex-col font-sans transition-colors duration-150`}>
+      {/* Top Navbar */}
+      <header className={`h-16 border-b-[1.5px] border-[#2b2622] px-6 flex items-center justify-between sticky top-0 z-30 shrink-0 ${isDarkMode ? 'bg-zinc-900' : 'bg-white'}`}>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-xl font-black tracking-tight">CAMPUSLY</span>
-          <span className={`text-[11px] font-mono font-bold px-2 py-0.5 border-brutal rounded-brutal-sm ${darkMode ? 'border-zinc-700 bg-zinc-800 text-zinc-300' : 'border-ink bg-canvas'}`}>
+          <span className="font-mono text-xl font-black tracking-tight text-[#2b2622]">CAMPUSLY</span>
+          <span className="text-[11px] font-mono font-bold px-2 py-0.5 border border-[#2b2622]/30 rounded-[4px] bg-[#F7F6F2] text-[#2b2622]">
             [BMSCE // BLR]
           </span>
         </div>
 
-        {/* Center: Centered Route Tabs */}
-        <nav className="hidden md:flex items-center gap-2">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `font-mono text-xs font-bold px-4 py-1.5 rounded-brutal transition-all ${
-                isActive
-                  ? darkMode ? 'bg-zinc-100 text-black shadow-brutal-sm' : 'bg-ink text-white shadow-brutal-sm'
-                  : 'text-zinc-500 hover:text-ink'
-              }`
-            }
-          >
-            Events Feed
-          </NavLink>
-          <NavLink
-            to="/clubs"
-            className={({ isActive }) =>
-              `font-mono text-xs font-bold px-4 py-1.5 rounded-brutal transition-all ${
-                isActive
-                  ? darkMode ? 'bg-zinc-100 text-black shadow-brutal-sm' : 'bg-ink text-white shadow-brutal-sm'
-                  : 'text-zinc-500 hover:text-ink'
-              }`
-            }
-          >
-            Clubs Directory
-          </NavLink>
-        </nav>
-
-        {/* Right: Search & Theme Toggle */}
+        {/* Right Search & Theme Controls */}
         <div className="flex items-center gap-3">
           <div className="relative hidden sm:block">
-            <Search size={14} className="absolute left-3 top-2.5 text-zinc-400" />
+            <Search size={14} className="absolute left-3 top-2.5 text-zinc-500" />
             <input
               type="text"
               placeholder="Search events... ⌘K"
-              className={`pl-8 pr-3 py-1.5 text-xs font-mono border-brutal rounded-brutal-sm w-48 lg:w-56 focus:outline-none transition-colors ${
-                darkMode ? 'bg-zinc-800 border-zinc-700 text-zinc-200' : 'bg-white border-ink'
-              }`}
+              className={`pl-8 pr-3 py-1.5 text-xs font-mono font-medium border-[1.5px] border-[#2b2622] rounded-[6px] placeholder-zinc-500 focus:outline-none shadow-[2px_2px_0px_#2b2622] transition-all w-56 text-[#2b2622] ${isDarkMode ? 'bg-zinc-800 text-white' : 'bg-white'}`}
             />
           </div>
 
           <button
-            onClick={() => setDarkMode(!darkMode)}
-            className={`p-2 border-brutal rounded-brutal-sm shadow-brutal-sm transition-all active:translate-x-0.5 active:translate-y-0.5 ${
-              darkMode ? 'bg-zinc-800 border-zinc-700 text-yellow-400 hover:bg-zinc-700' : 'bg-white border-ink text-zinc-700 hover:bg-canvas'
-            }`}
+            onClick={() => setIsDarkMode(!isDarkMode)}
             title="Toggle theme"
+            className={`p-2 border-[1.5px] border-[#2b2622] rounded-[6px] shadow-[2px_2px_0px_#2b2622] hover:bg-zinc-100 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all ${isDarkMode ? 'bg-zinc-800 text-amber-300' : 'bg-white text-[#2b2622]'}`}
           >
-            {darkMode ? <Sun size={15} /> : <Moon size={15} />}
+            {isDarkMode ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </div>
       </header>
 
-      {/* 2. BODY WORKSPACE */}
-      <div className="flex flex-1">
-        
-        {/* Left Sidebar */}
-        <aside className={`w-64 border-r-brutal p-4 hidden md:flex flex-col justify-between transition-colors ${
-          darkMode ? 'bg-[#14161c] border-zinc-700' : 'bg-white/70 border-ink'
-        }`}>
+      {/* Main Workspace Container */}
+      <div className="flex flex-1 items-start">
+        {/* Sticky Left Sidebar */}
+        <aside className={`w-60 border-r-[1.5px] border-[#2b2622] p-4 hidden md:flex flex-col justify-between shrink-0 sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto ${isDarkMode ? 'bg-zinc-900' : 'bg-white'}`}>
           {/* Main Navigation Stack */}
-          <nav className="space-y-1.5 text-xs font-mono font-bold">
+          <nav className="space-y-1.5 text-xs font-sans font-semibold">
             <NavLink
-              to="/"
+              to="/dashboard"
               end
               className={({ isActive }) =>
-                `flex items-center gap-2.5 px-3 py-2.5 rounded-brutal border-brutal transition-all ${
+                `flex items-center gap-2.5 px-3 py-2.5 rounded-[6px] transition-all ${
                   isActive
-                    ? darkMode ? 'bg-zinc-800 border-zinc-600 shadow-brutal-sm text-white' : 'bg-canvas border-ink shadow-brutal-sm text-ink'
-                    : 'border-transparent text-zinc-500 hover:text-ink'
+                    ? 'bg-[#F7F6F2] border-[1.5px] border-[#2b2622] text-[#2b2622] font-bold shadow-[2px_2px_0px_#2b2622]'
+                    : 'border-[1.5px] border-transparent text-zinc-600 hover:text-[#2b2622] hover:bg-zinc-50'
                 }`
               }
             >
-              <Compass size={16} /> Explore Feed
+              <Compass size={16} /> Events Feed
             </NavLink>
+
             <NavLink
-              to="/calendar"
+              to="/dashboard/clubs"
               className={({ isActive }) =>
-                `flex items-center justify-between px-3 py-2.5 rounded-brutal border-brutal transition-all ${
+                `flex items-center gap-2.5 px-3 py-2.5 rounded-[6px] transition-all ${
                   isActive
-                    ? darkMode ? 'bg-zinc-800 border-zinc-600 shadow-brutal-sm text-white' : 'bg-canvas border-ink shadow-brutal-sm text-ink'
-                    : 'border-transparent text-zinc-500 hover:text-ink'
+                    ? 'bg-[#F7F6F2] border-[1.5px] border-[#2b2622] text-[#2b2622] font-bold shadow-[2px_2px_0px_#2b2622]'
+                    : 'border-[1.5px] border-transparent text-zinc-600 hover:text-[#2b2622] hover:bg-zinc-50'
                 }`
               }
             >
-              <span className="flex items-center gap-2.5"><Calendar size={16} /> My Calendar</span>
-              <span className="text-[10px] px-1.5 py-0.5 border border-ink rounded-sm bg-category-techBg text-category-tech font-bold">1</span>
+              <BookOpen size={16} /> Clubs Directory
             </NavLink>
+
             <NavLink
-              to="/portfolio"
+              to="/dashboard/calendar"
               className={({ isActive }) =>
-                `flex items-center gap-2.5 px-3 py-2.5 rounded-brutal border-brutal transition-all ${
+                `flex items-center justify-between px-3 py-2.5 rounded-[6px] transition-all ${
                   isActive
-                    ? darkMode ? 'bg-zinc-800 border-zinc-600 shadow-brutal-sm text-white' : 'bg-canvas border-ink shadow-brutal-sm text-ink'
-                    : 'border-transparent text-zinc-500 hover:text-ink'
+                    ? 'bg-[#F7F6F2] border-[1.5px] border-[#2b2622] text-[#2b2622] font-bold shadow-[2px_2px_0px_#2b2622]'
+                    : 'border-[1.5px] border-transparent text-zinc-600 hover:text-[#2b2622] hover:bg-zinc-50'
+                }`
+              }
+            >
+              <span className="flex items-center gap-2.5">
+                <Calendar size={16} /> My Calendar
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 border border-[#2b2622]/30 rounded-[4px] bg-white font-mono font-bold">1</span>
+            </NavLink>
+
+            <NavLink
+              to="/dashboard/portfolio"
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 px-3 py-2.5 rounded-[6px] transition-all ${
+                  isActive
+                    ? 'bg-[#F7F6F2] border-[1.5px] border-[#2b2622] text-[#2b2622] font-bold shadow-[2px_2px_0px_#2b2622]'
+                    : 'border-[1.5px] border-transparent text-zinc-600 hover:text-[#2b2622] hover:bg-zinc-50'
                 }`
               }
             >
               <Award size={16} /> Activity Portfolio
             </NavLink>
+
             <NavLink
-              to="/teammates"
+              to="/dashboard/teammates"
               className={({ isActive }) =>
-                `flex items-center justify-between px-3 py-2.5 rounded-brutal border-brutal transition-all ${
+                `flex items-center justify-between px-3 py-2.5 rounded-[6px] transition-all ${
                   isActive
-                    ? darkMode ? 'bg-zinc-800 border-zinc-600 shadow-brutal-sm text-white' : 'bg-canvas border-ink shadow-brutal-sm text-ink'
-                    : 'border-transparent text-zinc-500 hover:text-ink'
+                    ? 'bg-[#F7F6F2] border-[1.5px] border-[#2b2622] text-[#2b2622] font-bold shadow-[2px_2px_0px_#2b2622]'
+                    : 'border-[1.5px] border-transparent text-zinc-600 hover:text-[#2b2622] hover:bg-zinc-50'
                 }`
               }
             >
-              <span className="flex items-center gap-2.5"><Users size={16} /> Find Teammate</span>
-              <span className="text-[10px] px-1.5 py-0.5 border border-ink rounded-sm bg-action-warningBg text-amber-900 font-bold">New</span>
+              <span className="flex items-center gap-2.5">
+                <Users size={16} /> Find Teammate
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 border border-amber-300 rounded-[4px] bg-amber-50 text-amber-900 font-mono font-bold">New</span>
             </NavLink>
+
             <NavLink
-              to="/notifications"
+              to="/dashboard/reminders"
               className={({ isActive }) =>
-                `flex items-center justify-between px-3 py-2.5 rounded-brutal border-brutal transition-all ${
+                `flex items-center justify-between px-3 py-2.5 rounded-[6px] transition-all ${
                   isActive
-                    ? darkMode ? 'bg-zinc-800 border-zinc-600 shadow-brutal-sm text-white' : 'bg-canvas border-ink shadow-brutal-sm text-ink'
-                    : 'border-transparent text-zinc-500 hover:text-ink'
+                    ? 'bg-[#F7F6F2] border-[1.5px] border-[#2b2622] text-[#2b2622] font-bold shadow-[2px_2px_0px_#2b2622]'
+                    : 'border-[1.5px] border-transparent text-zinc-600 hover:text-[#2b2622] hover:bg-zinc-50'
                 }`
               }
             >
-              <span className="flex items-center gap-2.5"><Bell size={16} /> Reminders</span>
-              <span className="w-2 h-2 rounded-full bg-category-cultural"></span>
+              <span className="flex items-center gap-2.5">
+                <Bell size={16} /> Reminders
+              </span>
+              <span className="w-2 h-2 rounded-full bg-rose-500"></span>
             </NavLink>
           </nav>
 
           {/* Bottom Sidebar Dock */}
-          <div className="space-y-3 pt-4">
-            {/* Activity Points Widget */}
-            <div className={`border-brutal rounded-brutal shadow-brutal p-3.5 transition-colors ${
-              darkMode ? 'bg-zinc-800/80 border-zinc-700' : 'bg-[#FFFDF5] border-ink'
-            }`}>
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono font-bold tracking-wider text-amber-600 flex items-center gap-1">
-                  ⚡ ACTIVITY POINTS
+          <div className="space-y-3 pt-4 border-t border-zinc-200">
+            {/* Boxed Activity Points Card */}
+            <div className="bg-[#FFFDF5] border-[1.5px] border-[#2b2622] rounded-[6px] shadow-[2px_2px_0px_#2b2622] p-3 space-y-2">
+              <div className="flex justify-between items-baseline text-xs font-sans">
+                <span className="text-[10px] font-mono font-bold tracking-wider text-amber-900 uppercase">
+                  ⚡ Activity Points
                 </span>
-                <span className="text-[10px] font-mono font-bold text-zinc-500">Tier: Silver</span>
+                <span className="font-mono font-bold text-[#2b2622]">42/100</span>
               </div>
-              <div className="text-xl font-black mt-1">42 <span className="text-xs font-bold text-zinc-500">/ 100 PTS</span></div>
-              <div className="grid grid-cols-5 gap-1 mt-2.5">
-                <div className="h-1.5 rounded-sm bg-[#FF5C35] border border-ink"></div>
-                <div className="h-1.5 rounded-sm bg-[#FF5C35] border border-ink"></div>
-                <div className="h-1.5 rounded-sm bg-[#F59E0B] border border-ink"></div>
-                <div className={`h-1.5 rounded-sm border ${darkMode ? 'bg-zinc-700 border-zinc-600' : 'bg-zinc-200 border-ink'}`}></div>
-                <div className={`h-1.5 rounded-sm border ${darkMode ? 'bg-zinc-700 border-zinc-600' : 'bg-zinc-200 border-ink'}`}></div>
+              
+              <div className="w-full h-1.5 bg-zinc-200 rounded-[2px] overflow-hidden border border-[#2b2622]/20">
+                <div 
+                  className="h-full bg-emerald-600 transition-all duration-300"
+                  style={{ width: '42%' }}
+                />
               </div>
+              
+              <span className="block text-[11px] font-sans font-medium text-zinc-700">
+                58 to go
+              </span>
             </div>
 
-            {/* Profile Bar with Settings Button */}
-            <div className={`border-brutal rounded-brutal p-2 flex items-center justify-between shadow-brutal-sm transition-colors ${
-              darkMode ? 'bg-zinc-800 border-zinc-700' : 'bg-white border-ink'
-            }`}>
-              {/* Profile Avatar & Details */}
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="w-8 h-8 rounded-brutal-sm border border-ink bg-category-techBg font-mono text-xs font-black flex items-center justify-center shrink-0 text-category-tech">
+            {/* Profile Row */}
+            <div 
+              onClick={() => setIsAccountOpen(true)}
+              className="flex items-center justify-between p-2 rounded-[6px] border-[1.5px] border-[#2b2622] bg-white hover:bg-zinc-50 shadow-[1.5px_1.5px_0px_#2b2622] transition-all cursor-pointer group"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-[4px] border border-[#2b2622]/40 bg-[#FFF3EE] text-[#c2553a] font-mono text-xs font-bold flex items-center justify-center">
                   RS
                 </div>
-                <div className="leading-tight truncate">
-                  <span className="block text-xs font-bold truncate">Rahul S.</span>
-                  <span className="block text-[10px] font-mono text-zinc-500">CS '26 • BMSCE</span>
+                <div className="text-left leading-tight">
+                  <span className="block text-xs font-bold text-[#2b2622] group-hover:text-[#c2553a] transition-colors">
+                    Rahul S.
+                  </span>
+                  <span className="block text-[11px] text-zinc-500 font-mono">CS '26 • BMSCE</span>
                 </div>
               </div>
-
-              {/* Settings Gear Action */}
-              <button
-                onClick={() => alert("Settings modal / preferences")}
-                className={`p-1.5 border border-ink rounded-brutal-sm hover:bg-canvas transition-colors shrink-0 ${
-                  darkMode ? 'border-zinc-700 bg-zinc-700 text-zinc-200' : 'bg-canvas'
-                }`}
+              <button 
                 title="Account Settings"
+                className="p-1 text-zinc-400 group-hover:text-[#2b2622] transition-colors"
               >
-                <Settings size={14} />
+                <Settings size={15} />
               </button>
             </div>
           </div>
         </aside>
 
-        {/* Dynamic Route View */}
-        <main className="flex-1 p-6 md:p-8 max-w-6xl">
+        {/* Dynamic Page Content */}
+        <main className="flex-1 p-6 md:p-8 max-w-7xl min-w-0">
           <Outlet />
         </main>
       </div>
+
+      {/* Account Settings Modal */}
+      <AccountSettingsModal 
+        isOpen={isAccountOpen} 
+        onClose={() => setIsAccountOpen(false)} 
+      />
     </div>
   );
 }
