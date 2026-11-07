@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  ORGANIZER
+  ADMIN
+}
+
+enum EventCategory {
+  technical
+  cultural
+  hardware
+  sports
+  volunteering
+  recruitment
+}
+
+enum ActivityStatus {
+  verified
+  pending
+  rejected
+}
+
+enum ReminderCategory {
+  urgent
+  event
+  portfolio
+}
+
+enum SquadCategory {
+  hackathon
+  design
+  robotics
+  paper
+}
+
+model User {
+  id             String         @id @default(cuid())
+  name           String
+  email          String         @unique
+  usn            String?        @unique
+  branch         String?
+  semester       Int?
+  gradYear       Int?
+  password       String
+  role           Role           @default(STUDENT)
+  emailReminders Boolean        @default(true)
+  clashWarnings  Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+
+  eventsOrganized Event[]        @relation("OrganizerEvents")
+  registrations   Registration[]
+  bookmarks       Bookmark[]
+  activities      Activity[]
+  reminders       Reminder[]
+  squads          Squad[]
+}
+
+model Club {
+  id                String  @id @default(cuid())
+  name              String  @unique
+  code              String  @unique
+  category          String
+  summary           String
+  department        String
+  recruitmentStatus String  @default("open")
+  slotsAvailable    Int?
+  events            Event[]
+}
+
+model Event {
+  id            String        @id @default(cuid())
+  title         String
+  category      EventCategory
+  shortDesc     String
+  fullDesc      String
+  venue         String
+  startTime     DateTime
+  endTime       DateTime
+  points        Int           @default(0)
+  totalSeats    Int
+  eligibility   String
+  entryFee      String        @default("Free Entry")
+  posterBg      String        @default("from-blue-600 via-indigo-600 to-violet-800")
+  coordinators  Json          @default("[]")
+  prerequisites String[]
+  completed     Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+
+  clubId      String
+  club        Club   @relation(fields: [clubId], references: [id])
+  organizerId String
+  organizer   User   @relation("OrganizerEvents", fields: [organizerId], references: [id])
+
+  registrations Registration[]
+  bookmarks     Bookmark[]
+  activities    Activity[]
+
+  @@index([startTime, endTime])
+  @@index([category])
+}
+
+model Registration {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  usn       String?
+  name      String?
+  teamName  String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+}
+
+model Bookmark {
+  userId  String
+  eventId String
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event   Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventId])
+}
+
+model Activity {
+  id       String         @id @default(cuid())
+  userId   String
+  eventId  String?
+  title    String
+  category String
+  role     String         @default("Participant")
+  date     DateTime
+  points   Int
+  status   ActivityStatus @default(pending)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event    Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, eventId])
+  @@index([userId])
+}
+
+model Reminder {
+  id         String           @id @default(cuid())
+  userId     String
+  title      String
+  category   ReminderCategory
+  timeNotice String
+  eventDate  String
+  venue      String
+  isRead     Boolean          @default(false)
+  createdAt  DateTime         @default(now())
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Squad {
+  id           String        @id @default(cuid())
+  authorId     String
+  eventName    String
+  category     SquadCategory
+  title        String
+  skillsNeeded String[]
+  slotsOpen    Int
+  contact      String
+  createdAt    DateTime      @default(now())
+  author       User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
