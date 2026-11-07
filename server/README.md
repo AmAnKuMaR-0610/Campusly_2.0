@@ -8,7 +8,7 @@ cp .env.example .env        # fill DATABASE_URL (Supabase Session pooler) and JW
 npx prisma generate
 npx prisma migrate dev --name init
 npm run db:seed             # loads the same events/clubs the UI mock data had + demo users
-npm run dev                 # http://localhost:5000/api/health
+npm run dev                # http://localhost:5000/api/health
 ```
 Demo logins after seeding: `rahul.cs22@bmsce.ac.in / bmsce123` (student), `organizer@bmsce.ac.in / organizer123`, `admin@bmsce.ac.in / admin12345`.
 Change these before deploying anywhere public.
