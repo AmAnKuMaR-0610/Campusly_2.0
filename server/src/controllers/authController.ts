@@ -10,12 +10,15 @@ const DOMAIN = "@bmsce.ac.in";
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email"))
   .refine((e) => e.endsWith(DOMAIN), `Please use your official college email (${DOMAIN})`);
 
+const optionalTrimmed = (max: number) =>
+  z.string().trim().max(max).optional().transform((v) => (v && v.length > 0 ? v : undefined));
+
 const registerSchema = z.object({
-  name: z.string().trim().min(2).max(80),
+  name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
   email,
   password: z.string().min(8, "Password must be at least 8 characters").max(72),
-  usn: z.string().trim().toUpperCase().max(20).optional(),
-  branch: z.string().trim().max(30).optional(),
+  usn: z.string().trim().toUpperCase().max(20).optional().transform((v) => (v && v.length > 0 ? v : undefined)),
+  branch: optionalTrimmed(30),
   semester: z.number().int().min(1).max(8).optional(),
   gradYear: z.number().int().min(2020).max(2040).optional(),
 });
@@ -51,10 +54,10 @@ export const me: RequestHandler = async (req, res) => {
 export const updateMe: RequestHandler = async (req, res) => {
   const body = z.object({
     name: z.string().trim().min(2).max(80),
-    usn: z.string().trim().toUpperCase().max(20),
-    branch: z.string().trim().max(30),
-    semester: z.number().int().min(1).max(8),
-    gradYear: z.number().int().min(2020).max(2040),
+    usn: z.string().trim().toUpperCase().max(20).nullable().transform((v) => (v && v.length > 0 ? v : null)),
+    branch: z.string().trim().max(30).nullable().transform((v) => (v && v.length > 0 ? v : null)),
+    semester: z.number().int().min(1).max(8).nullable(),
+    gradYear: z.number().int().min(2020).max(2040).nullable(),
     emailReminders: z.boolean(),
     clashWarnings: z.boolean(),
   }).partial().parse(req.body);

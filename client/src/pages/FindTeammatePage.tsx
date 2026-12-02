@@ -1,122 +1,166 @@
-import { useState } from 'react';
-import { Users, Plus, MessageSquare, Sparkles, Filter } from 'lucide-react';
-
-interface SquadListing {
-  id: string;
-  eventName: string;
-  category: 'hackathon' | 'design' | 'robotics' | 'paper';
-  title: string;
-  author: string;
-  branch: string;
-  skillsNeeded: string[];
-  slotsOpen: number;
-  contact: string;
-}
-
-const INITIAL_SQUADS: SquadListing[] = [
-  {
-    id: 'sq-1',
-    eventName: 'HackBMSCE: 24h Build Sprint',
-    category: 'hackathon',
-    title: 'Looking for FastAPI / Postgres dev for FinTech prototype',
-    author: 'Rahul S.',
-    branch: 'CSE 5th Sem',
-    skillsNeeded: ['FastAPI', 'PostgreSQL', 'Tailwind'],
-    slotsOpen: 1,
-    contact: '@rahul_cs',
-  },
-  {
-    id: 'sq-2',
-    eventName: 'HackBMSCE: 24h Build Sprint',
-    category: 'hackathon',
-    title: 'Need a Figma / UI designer with brutalist or modern sensibilities',
-    author: 'Ananya M.',
-    branch: 'ISE 5th Sem',
-    skillsNeeded: ['Figma', 'Prototyping', 'User Research'],
-    slotsOpen: 2,
-    contact: '@ananya_ise',
-  },
-  {
-    id: 'sq-3',
-    eventName: 'Chassis & Powertrain Induction',
-    category: 'robotics',
-    title: 'Teammates interested in FS Electric telemetry & sensor telemetry',
-    author: 'Kiran V.',
-    branch: 'ECE 3rd Sem',
-    skillsNeeded: ['Embedded C', 'CAN Bus', 'Arduino'],
-    slotsOpen: 1,
-    contact: '@kiran_ece',
-  },
-];
+import { useCallback, useEffect, useState } from 'react';
+import { Plus, MessageSquare, Sparkles, Filter, Trash2, Copy, X } from 'lucide-react';
+import {
+  createSquadApi,
+  deleteSquadApi,
+  fetchEvents,
+  fetchSquads,
+  getErrorMessage,
+} from '../services/api';
+import type { CampusEvent, SquadCategory, SquadListing } from '../types';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function FindTeammatePage() {
-  const [squads, setSquads] = useState<SquadListing[]>(INITIAL_SQUADS);
+  const { user } = useAuth();
+  const { showToast } = useToast();
+
+  const [squads, setSquads] = useState<SquadListing[]>([]);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
   const [filter, setFilter] = useState<string>('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
   const [showPostModal, setShowPostModal] = useState(false);
-
-  // New post form state
   const [newTitle, setNewTitle] = useState('');
-  const [newEvent, setNewEvent] = useState('HackBMSCE: 24h Build Sprint');
+  const [newEvent, setNewEvent] = useState('');
+  const [newCategory, setNewCategory] = useState<SquadCategory>('hackathon');
   const [newSkills, setNewSkills] = useState('');
+  const [newSlots, setNewSlots] = useState(1);
   const [newContact, setNewContact] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleCreatePost = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  const [deleteTarget, setDeleteTarget] = useState<SquadListing | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-    const newSquad: SquadListing = {
-      id: `sq-${Date.now()}`,
-      eventName: newEvent,
-      category: 'hackathon',
-      title: newTitle,
-      author: 'Rahul S.',
-      branch: 'CSE 5th Sem',
-      skillsNeeded: newSkills.split(',').map((s) => s.trim()).filter(Boolean),
-      slotsOpen: 1,
-      contact: newContact || '@rahul_cs',
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [squadRows, eventRows] = await Promise.all([fetchSquads(filter), fetchEvents()]);
+      setSquads(squadRows);
+      setEvents(eventRows);
+      if (!newEvent && eventRows.length > 0) {
+        setNewEvent(eventRows[0].title);
+      }
+      setError('');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [filter, newEvent]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchSquads(filter), fetchEvents()])
+      .then(([squadRows, eventRows]) => {
+        if (!active) return;
+        setSquads(squadRows);
+        setEvents(eventRows);
+        setNewEvent((prev) => prev || eventRows[0]?.title || '');
+        setError('');
+      })
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
+  }, [filter]);
 
-    setSquads([newSquad, ...squads]);
-    setShowPostModal(false);
-    setNewTitle('');
-    setNewSkills('');
+  const handleCreatePost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const created = await createSquadApi({
+        eventName: newEvent.trim() || 'Campus Hackathon',
+        category: newCategory,
+        title: newTitle.trim(),
+        skillsNeeded: newSkills
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        slotsOpen: Number(newSlots),
+        contact: newContact.trim(),
+      });
+      setSquads((prev) => [created, ...prev]);
+      showToast('Squad callout published!', 'success');
+      setShowPostModal(false);
+      setNewTitle('');
+      setNewSkills('');
+      setNewContact('');
+      setNewSlots(1);
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const filteredSquads = squads.filter((s) => {
-    if (filter === 'all') return true;
-    return s.category === filter;
-  });
+  const handleDeleteSquad = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteSquadApi(deleteTarget.id);
+      setSquads((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+      showToast('Squad post deleted', 'info');
+      setDeleteTarget(null);
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleCopyContact = async (squad: SquadListing) => {
+    try {
+      await navigator.clipboard.writeText(squad.contact);
+      showToast(`Copied ${squad.author}'s contact (${squad.contact}) to clipboard!`, 'success');
+    } catch {
+      showToast(`Connect with ${squad.author} at ${squad.contact}`, 'info');
+    }
+  };
 
   return (
-    <div>
-      {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Find Teammates & Squads</h1>
+          <h1 className="text-2xl font-black tracking-tight text-ink dark:text-zinc-100">
+            Find Teammates & Squads
+          </h1>
           <p className="text-xs text-zinc-500 font-mono mt-1">
             Connect with BMSCE peers for hackathons, paper presentations, and tech teams.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={() => setShowPostModal(true)}
-          className="bg-action-primary text-white font-mono text-xs font-bold px-4 py-2.5 rounded-brutal border-brutal border-ink shadow-brutal flex items-center gap-1.5 hover:bg-action-primaryHover active:translate-x-0.5 active:translate-y-0.5"
+          className="bg-[#c2553a] hover:bg-[#a83f26] text-white font-mono text-xs font-bold px-4 py-2.5 rounded-[6px] border-[1.5px] border-ink shadow-[3px_3px_0px_#2b2622] flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus size={14} /> Post Squad Request
         </button>
       </div>
 
       {/* Filter Chips */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
-        <span className="text-xs font-mono font-bold text-zinc-500 flex items-center gap-1 mr-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <span className="text-xs font-mono font-bold text-zinc-500 flex items-center gap-1 mr-1 shrink-0">
           <Filter size={12} /> Filter:
         </span>
-        {['all', 'hackathon', 'design', 'robotics'].map((cat) => (
+        {['all', 'hackathon', 'design', 'robotics', 'paper'].map((cat) => (
           <button
             key={cat}
+            type="button"
             onClick={() => setFilter(cat)}
-            className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border-brutal border-ink capitalize transition-all ${
-              filter === cat ? 'bg-ink text-white shadow-brutal-sm' : 'bg-white text-ink hover:bg-zinc-100'
+            className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border-[1.5px] border-ink capitalize transition-all shrink-0 ${
+              filter === cat
+                ? 'bg-ink text-white shadow-[2px_2px_0px_#2b2622]'
+                : 'bg-white text-ink hover:bg-zinc-100'
             }`}
           >
             {cat}
@@ -124,135 +168,249 @@ export default function FindTeammatePage() {
         ))}
       </div>
 
-      {/* Squad Cards Grid */}
+      {loading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {[1, 2, 3, 4].map((n) => (
+            <div
+              key={n}
+              className="h-44 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse"
+            />
+          ))}
+        </div>
+      )}
+
+      {error && (
+        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
+          <span>Could not load squads: {error}</span>
+          <button onClick={loadData} className="underline">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && squads.length === 0 && (
+        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
+          No open squad requests in this category yet. Be the first to post!
+        </div>
+      )}
+
+      {/* Squad Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filteredSquads.map((squad) => (
-          <div
-            key={squad.id}
-            className="bg-white border-brutal border-ink rounded-brutal-lg shadow-brutal p-5 flex flex-col justify-between hover:shadow-brutal-lg hover:-translate-y-0.5 transition-all"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-mono font-bold uppercase bg-category-techBg border border-ink rounded-brutal-sm px-2 py-0.5 text-category-tech">
-                  {squad.eventName}
-                </span>
-                <span className="text-[11px] font-mono font-bold text-amber-700 bg-action-warningBg border border-ink px-1.5 py-0.5 rounded-brutal-sm">
-                  {squad.slotsOpen} Slot{squad.slotsOpen > 1 ? 's' : ''} Open
-                </span>
-              </div>
-
-              <h3 className="font-bold text-base mt-2 mb-1">{squad.title}</h3>
-              <p className="text-xs font-mono text-zinc-500">
-                Posted by <strong className="text-ink">{squad.author}</strong> ({squad.branch})
-              </p>
-
-              {/* Skills required pills */}
-              <div className="flex flex-wrap gap-1.5 mt-4">
-                {squad.skillsNeeded.map((skill, i) => (
-                  <span
-                    key={i}
-                    className="text-[11px] font-mono border-brutal border-ink rounded-brutal-sm px-2 py-0.5 bg-canvas"
-                  >
-                    {skill}
+        {squads.map((squad) => {
+          const canDelete = user?.id === squad.authorId || user?.role === 'PROCTOR';
+          return (
+            <div
+              key={squad.id}
+              className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5 flex flex-col justify-between hover:shadow-[5px_5px_0px_#2b2622] hover:-translate-y-0.5 transition-all"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-mono font-bold uppercase bg-[#EFF2FE] border border-ink rounded-[4px] px-2 py-0.5 text-[#3730A3] truncate">
+                    {squad.eventName}
                   </span>
-                ))}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[11px] font-mono font-bold text-amber-800 bg-amber-100 border border-ink px-1.5 py-0.5 rounded-[4px]">
+                      {squad.slotsOpen} Slot{squad.slotsOpen > 1 ? 's' : ''} Open
+                    </span>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        title="Delete squad request"
+                        onClick={() => setDeleteTarget(squad)}
+                        className="p-1 border border-zinc-300 rounded-[4px] hover:border-rose-500 hover:bg-rose-50 text-rose-600"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="font-bold text-base mt-2 mb-1 text-ink dark:text-zinc-100">
+                  {squad.title}
+                </h3>
+                <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                  Posted by <strong className="text-ink dark:text-zinc-200">{squad.author}</strong>
+                  {squad.branch ? ` (${squad.branch})` : ''} •{' '}
+                  <span className="uppercase">{squad.category}</span>
+                </p>
+
+                {squad.skillsNeeded.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-4">
+                    {squad.skillsNeeded.map((skill, i) => (
+                      <span
+                        key={i}
+                        className="text-[11px] font-mono border border-ink rounded-[4px] px-2 py-0.5 bg-canvas dark:bg-zinc-800 text-ink dark:text-zinc-200"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-5 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <span className="text-xs font-mono font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-1 border border-zinc-300 dark:border-zinc-700 rounded truncate">
+                  Contact: {squad.contact}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyContact(squad)}
+                  className="bg-ink text-white font-mono text-xs font-bold px-3 py-1.5 rounded-[6px] border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] hover:bg-zinc-800 flex items-center gap-1.5 shrink-0"
+                >
+                  <MessageSquare size={12} />
+                  <span>Copy Contact</span>
+                  <Copy size={11} />
+                </button>
               </div>
             </div>
-
-            <div className="mt-5 pt-4 border-t border-zinc-200 flex items-center justify-between">
-              <span className="text-xs font-mono font-bold bg-zinc-100 px-2 py-1 border border-zinc-300 rounded">
-                Contact: {squad.contact}
-              </span>
-              <button
-                onClick={() => alert(`Connect with ${squad.author} at ${squad.contact}`)}
-                className="bg-ink text-white font-mono text-xs font-bold px-3 py-1.5 rounded-brutal border-brutal border-ink shadow-brutal-sm hover:bg-zinc-800 flex items-center gap-1"
-              >
-                <MessageSquare size={12} /> Ask to Join
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Post Request Modal */}
       {showPostModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white border-brutal border-ink rounded-brutal-lg shadow-brutal-lg p-6 max-w-lg w-full">
-            <div className="flex items-center gap-2 mb-1">
-              <Sparkles size={18} className="text-action-primary" />
-              <h2 className="text-lg font-bold">Post Squad / Teammate Callout</h2>
+        <div
+          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={() => setShowPostModal(false)}
+        >
+          <div
+            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] p-6 max-w-lg w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center gap-2">
+                <Sparkles size={18} className="text-[#c2553a]" />
+                <h2 className="text-lg font-bold">Post Squad / Teammate Callout</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPostModal(false)}
+                className="p-1 border border-ink rounded-[4px]"
+              >
+                <X size={14} />
+              </button>
             </div>
             <p className="text-xs text-zinc-500 font-mono mb-4">
               Find partners with complementary skills for upcoming events.
             </p>
 
-            <form onSubmit={handleCreatePost} className="space-y-4">
-              <div>
-                <label className="block text-xs font-mono font-bold mb-1">Target Event</label>
-                <select
-                  value={newEvent}
-                  onChange={(e) => setNewEvent(e.target.value)}
-                  className="w-full text-xs font-mono border-brutal border-ink rounded-brutal-sm p-2 bg-white"
-                >
-                  <option>HackBMSCE: 24h Build Sprint</option>
-                  <option>Chassis & Powertrain Induction</option>
-                  <option>Utsav 2026: Music Auditions</option>
-                </select>
+            <form onSubmit={handleCreatePost} className="space-y-4 text-xs font-mono">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Target Event *</label>
+                  <select
+                    value={newEvent}
+                    onChange={(e) => setNewEvent(e.target.value)}
+                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                  >
+                    {events.map((ev) => (
+                      <option key={ev.id} value={ev.title}>
+                        {ev.title}
+                      </option>
+                    ))}
+                    <option value="Open / Independent Project">Open / Independent Project</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold mb-1">Category *</label>
+                  <select
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value as SquadCategory)}
+                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                  >
+                    <option value="hackathon">Hackathon</option>
+                    <option value="design">Design</option>
+                    <option value="robotics">Robotics / Hardware</option>
+                    <option value="paper">Paper Presentation</option>
+                  </select>
+                </div>
               </div>
 
               <div>
-                <label className="block text-xs font-mono font-bold mb-1">Pitch / What are you looking for?</label>
+                <label className="block font-bold mb-1">
+                  Pitch / What are you looking for? *
+                </label>
                 <input
                   type="text"
                   required
+                  minLength={5}
                   placeholder="e.g., Need UI designer with Figma experience"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full text-xs font-mono border-brutal border-ink rounded-brutal-sm p-2 bg-white"
+                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-mono font-bold mb-1">Skills Needed (comma-separated)</label>
+                <label className="block font-bold mb-1">Skills Needed (comma-separated)</label>
                 <input
                   type="text"
                   placeholder="React, Python, Figma, Circuit Design"
                   value={newSkills}
                   onChange={(e) => setNewSkills(e.target.value)}
-                  className="w-full text-xs font-mono border-brutal border-ink rounded-brutal-sm p-2 bg-white"
+                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-mono font-bold mb-1">Your Discord / Telegram / Phone</label>
-                <input
-                  type="text"
-                  placeholder="@yourhandle or +91 98765 43210"
-                  value={newContact}
-                  onChange={(e) => setNewContact(e.target.value)}
-                  className="w-full text-xs font-mono border-brutal border-ink rounded-brutal-sm p-2 bg-white"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Slots Open *</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={10}
+                    value={newSlots}
+                    onChange={(e) => setNewSlots(Number(e.target.value))}
+                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-bold mb-1">Discord / Telegram / Phone *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    placeholder="@yourhandle or +91 98765 43210"
+                    value={newContact}
+                    onChange={(e) => setNewContact(e.target.value)}
+                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                  />
+                </div>
               </div>
 
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowPostModal(false)}
-                  className="flex-1 bg-white border-brutal border-ink font-mono text-xs font-bold py-2 rounded-brutal hover:bg-canvas"
+                  className="flex-1 bg-white dark:bg-zinc-800 border-[1.5px] border-ink font-bold py-2 rounded-[6px]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-action-primary text-white border-brutal border-ink shadow-brutal font-mono text-xs font-bold py-2 rounded-brutal hover:bg-action-primaryHover"
+                  disabled={submitting}
+                  className="flex-1 bg-[#c2553a] hover:bg-[#a83f26] text-white border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] font-bold py-2 rounded-[6px] disabled:opacity-60"
                 >
-                  Publish Callout
+                  {submitting ? 'Publishing…' : 'Publish Callout'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Delete Squad Request"
+        description={`Remove "${deleteTarget?.title}" from the Find Teammate board?`}
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleDeleteSquad}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

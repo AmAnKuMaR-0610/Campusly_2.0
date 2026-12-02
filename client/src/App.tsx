@@ -2,45 +2,64 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
 import EventsPage from './pages/EventsPage';
 import ClubsPage from './pages/ClubsPage';
+import StallsPage from './pages/StallsPage';
 import CalendarPage from './pages/CalendarPage';
 import PortfolioPage from './pages/PortfolioPage';
 import RemindersPage from './pages/RemindersPage';
+import FindTeammatePage from './pages/FindTeammatePage';
+import CoordinatorPage from './pages/CoordinatorPage';
+import ProctorPage from './pages/ProctorPage';
+import ProctorActivitiesPage from './pages/ProctorActivitiesPage';
+import ProctorStudentsPage from './pages/ProctorStudentsPage';
+import ProctorCoordinatorsPage from './pages/ProctorCoordinatorsPage';
 import LoginPage from './pages/LoginPage';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import { DashboardProvider } from './context/DashboardContext';
+import ProtectedRoute from './components/ProtectedRoute';
+import RoleRoute from './components/RoleRoute';
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* 1. Root displays Login Page first */}
-        <Route path="/" element={<LoginPage />} />
-        <Route path="/login" element={<LoginPage />} />
+    <ToastProvider>
+      <AuthProvider>
+        <DashboardProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<LoginPage />} />
+              <Route path="/login" element={<LoginPage />} />
 
-        {/* 2. Authenticated Dashboard Workspace */}
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<EventsPage />} />
-          <Route path="clubs" element={<ClubsPage />} />
-          <Route path="calendar" element={<CalendarPage />} />
-          <Route path="portfolio" element={<PortfolioPage />} />
-          <Route path="reminders" element={<RemindersPage />} />
-          <Route
-            path="teammates"
-            element={
-              <div>
-                <h1 className="text-2xl font-black tracking-tight mb-2 text-[#2b2622]">Find Teammate Board</h1>
-                <p className="text-xs text-zinc-500 font-mono mb-6">
-                  Matchmaker for BMSCE hackathon squads and project build teams.
-                </p>
-                <div className="bg-white border-[1.5px] border-[#2b2622] rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-zinc-500 font-mono text-sm">
-                  Teammate squad requests will render here.
-                </div>
-              </div>
-            }
-          />
-        </Route>
+              <Route element={<ProtectedRoute />}>
+                <Route path="/dashboard" element={<DashboardLayout />}>
+                  <Route index element={<EventsPage />} />
+                  <Route path="clubs" element={<ClubsPage />} />
+                  <Route path="stalls" element={<StallsPage />} />
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+                  <Route element={<RoleRoute allowed={['STUDENT', 'COORDINATOR']} />}>
+                    <Route path="calendar" element={<CalendarPage />} />
+                    <Route path="portfolio" element={<PortfolioPage />} />
+                    <Route path="reminders" element={<RemindersPage />} />
+                    <Route path="teammates" element={<FindTeammatePage />} />
+                  </Route>
+
+                  <Route element={<RoleRoute allowed={['COORDINATOR', 'PROCTOR']} />}>
+                    <Route path="coordinator" element={<CoordinatorPage />} />
+                  </Route>
+
+                  <Route element={<RoleRoute allowed={['PROCTOR']} />}>
+                    <Route path="proctor" element={<ProctorPage />} />
+                    <Route path="proctor/activities" element={<ProctorActivitiesPage />} />
+                    <Route path="proctor/students" element={<ProctorStudentsPage />} />
+                    <Route path="proctor/coordinators" element={<ProctorCoordinatorsPage />} />
+                  </Route>
+                </Route>
+              </Route>
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </DashboardProvider>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

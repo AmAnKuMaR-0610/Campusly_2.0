@@ -9,8 +9,15 @@ datasource db {
 
 enum Role {
   STUDENT
-  ORGANIZER
-  ADMIN
+  COORDINATOR
+  PROCTOR
+}
+
+enum EventStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum EventCategory {
@@ -41,19 +48,35 @@ enum SquadCategory {
   paper
 }
 
+enum StallCategory {
+  food
+  posters
+  accessories
+  fragrance
+  other
+}
+
+enum StallStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
-  id             String         @id @default(cuid())
-  name           String
-  email          String         @unique
-  usn            String?        @unique
-  branch         String?
-  semester       Int?
-  gradYear       Int?
-  password       String
-  role           Role           @default(STUDENT)
-  emailReminders Boolean        @default(true)
-  clashWarnings  Boolean        @default(true)
-  createdAt      DateTime       @default(now())
+  id                String   @id @default(cuid())
+  name              String
+  email             String   @unique
+  usn               String?  @unique
+  branch            String?
+  semester          Int?
+  gradYear          Int?
+  password          String
+  role              Role     @default(STUDENT)
+  coordinatorClubId String?
+  coordinatorOf     Club?    @relation("ClubCoordinators", fields: [coordinatorClubId], references: [id], onDelete: SetNull)
+  emailReminders    Boolean  @default(true)
+  clashWarnings     Boolean  @default(true)
+  createdAt         DateTime @default(now())
 
   eventsOrganized Event[]        @relation("OrganizerEvents")
   registrations   Registration[]
@@ -61,38 +84,62 @@ model User {
   activities      Activity[]
   reminders       Reminder[]
   squads          Squad[]
+  stallsOwned     Stall[]        @relation("StallOwner")
+  auditLogs       AuditLog[]     @relation("AuditActor")
+
+  @@index([role])
+  @@index([coordinatorClubId])
 }
 
 model Club {
-  id                String  @id @default(cuid())
-  name              String  @unique
-  code              String  @unique
+  id                String   @id @default(cuid())
+  name              String   @unique
+  code              String   @unique
   category          String
   summary           String
+  about             String   @default("")
   department        String
-  recruitmentStatus String  @default("open")
+  recruitmentStatus String   @default("open")
   slotsAvailable    Int?
-  events            Event[]
+  established       Int?
+  memberCount       Int      @default(40)
+  themeKey          String   @default("default")
+  accentColor       String   @default("#4F46E5")
+  bgStyle           String   @default("from-slate-900 via-indigo-950 to-slate-900")
+  leadCoordinator   Json     @default("{}")
+  facultyAdvisor    Json     @default("{}")
+  openRoles         String[] @default([])
+  flagshipFests     String[] @default([])
+  socialLinks       Json     @default("{}")
+
+  events       Event[]
+  coordinators User[]  @relation("ClubCoordinators")
+  stalls       Stall[]
 }
 
 model Event {
-  id            String        @id @default(cuid())
-  title         String
-  category      EventCategory
-  shortDesc     String
-  fullDesc      String
-  venue         String
-  startTime     DateTime
-  endTime       DateTime
-  points        Int           @default(0)
-  totalSeats    Int
-  eligibility   String
-  entryFee      String        @default("Free Entry")
-  posterBg      String        @default("from-blue-600 via-indigo-600 to-violet-800")
-  coordinators  Json          @default("[]")
-  prerequisites String[]
-  completed     Boolean       @default(false)
-  createdAt     DateTime      @default(now())
+  id              String        @id @default(cuid())
+  title           String
+  category        EventCategory
+  shortDesc       String
+  fullDesc        String
+  venue           String
+  startTime       DateTime
+  endTime         DateTime
+  points          Int           @default(0)
+  proposedPoints  Int           @default(0)
+  approvedPoints  Int?
+  status          EventStatus   @default(DRAFT)
+  rejectionReason String?
+  totalSeats      Int
+  eligibility     String
+  entryFee        String        @default("Free Entry")
+  posterBg        String        @default("from-blue-600 via-indigo-600 to-violet-800")
+  posterUrl       String?
+  coordinators    Json          @default("[]")
+  prerequisites   String[]
+  completed       Boolean       @default(false)
+  createdAt       DateTime      @default(now())
 
   clubId      String
   club        Club   @relation(fields: [clubId], references: [id])
@@ -102,9 +149,11 @@ model Event {
   registrations Registration[]
   bookmarks     Bookmark[]
   activities    Activity[]
+  stalls        Stall[]
 
   @@index([startTime, endTime])
   @@index([category])
+  @@index([status])
 }
 
 model Registration {
@@ -125,27 +174,31 @@ model Registration {
 model Bookmark {
   userId  String
   eventId String
-  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event   Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@id([userId, eventId])
 }
 
 model Activity {
-  id       String         @id @default(cuid())
-  userId   String
-  eventId  String?
-  title    String
-  category String
-  role     String         @default("Participant")
-  date     DateTime
-  points   Int
-  status   ActivityStatus @default(pending)
-  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event    Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  id              String         @id @default(cuid())
+  userId          String
+  eventId         String?
+  title           String
+  category        String
+  role            String         @default("Participant")
+  date            DateTime
+  points          Int
+  status          ActivityStatus @default(pending)
+  proofUrl        String?
+  proofMime       String?
+  rejectionReason String?
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event           Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
 
   @@unique([userId, eventId])
   @@index([userId])
+  @@index([status])
 }
 
 model Reminder {
@@ -174,4 +227,46 @@ model Squad {
   contact      String
   createdAt    DateTime      @default(now())
   author       User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Stall {
+  id              String        @id @default(cuid())
+  name            String
+  description     String
+  category        StallCategory @default(food)
+  zone            String
+  exactSpot       String
+  priceRange      String
+  highlights      String[]      @default([])
+  timings         String        @default("10:00 AM - 06:00 PM")
+  status          StallStatus   @default(PENDING)
+  rejectionReason String?
+  imageUrl        String?
+  clubId          String?
+  club            Club?         @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  ownerId         String
+  owner           User          @relation("StallOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  eventId         String?
+  event           Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt       DateTime      @default(now())
+
+  @@index([status])
+  @@index([eventId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+  action     String
+  targetType String
+  targetId   String
+  oldPoints  Int?
+  newPoints  Int?
+  reason     String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
 }

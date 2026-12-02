@@ -1,7 +1,7 @@
 declare global {
   namespace Express {
     interface Request {
-      user?: { id: string; role: "STUDENT" | "ORGANIZER" | "ADMIN" };
+      user?: { id: string; role: "STUDENT" | "COORDINATOR" | "PROCTOR" };
     }
   }
 }

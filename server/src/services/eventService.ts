@@ -3,14 +3,14 @@ import { prisma } from "../config/db";
 import { HttpError } from "../utils/httpError";
 import { parseIst, toDateOnly, toDisplayDate, toLocalIso, toTimeRange } from "../utils/time";
 
-/* ---------- shape returned to the frontend (matches client/src/types CampusEvent) ---------- */
-
 type EventRow = Awaited<ReturnType<typeof loadRows>>[number];
 
-const loadRows = (where: object) =>
+const loadRows = (where: object, take?: number, skip?: number) =>
   prisma.event.findMany({
     where,
     orderBy: { startTime: "asc" },
+    ...(take !== undefined ? { take } : {}),
+    ...(skip !== undefined ? { skip } : {}),
     include: { club: true, _count: { select: { registrations: true } } },
   });
 
@@ -19,21 +19,28 @@ export function serializeEvent(
   ctx: { registered: Set<string>; bookmarked: Set<string> }
 ) {
   const seatsLeft = Math.max(0, e.totalSeats - e._count.registrations);
+  const effectivePoints = e.approvedPoints ?? e.points;
   return {
     id: e.id,
     title: e.title,
     club: e.club.name,
     clubId: e.clubId,
+    organizerId: e.organizerId,
     category: e.category,
+    status: e.status,
+    proposedPoints: e.proposedPoints,
+    approvedPoints: e.approvedPoints,
+    rejectionReason: e.rejectionReason,
     date: toDateOnly(e.startTime),
     displayDate: toDisplayDate(e.startTime),
     time: toTimeRange(e.startTime, e.endTime),
     startTimeIso: toLocalIso(e.startTime),
     endTimeIso: toLocalIso(e.endTime),
     venue: e.venue,
-    points: e.points,
+    points: effectivePoints,
     seatsLeft,
     totalSeats: e.totalSeats,
+    registeredCount: e._count.registrations,
     isRegistered: ctx.registered.has(e.id),
     isBookmarked: ctx.bookmarked.has(e.id),
     registrationStatus: seatsLeft === 0 ? "sold_out" : seatsLeft <= 10 ? "closing_soon" : "open",
@@ -42,14 +49,22 @@ export function serializeEvent(
     eligibility: e.eligibility,
     entryFee: e.entryFee,
     posterBg: e.posterBg,
+    posterUrl: e.posterUrl,
     coordinators: e.coordinators,
     prerequisites: e.prerequisites,
     completed: e.completed,
+    clubTheme: {
+      themeKey: e.club.themeKey,
+      accentColor: e.club.accentColor,
+      bgStyle: e.club.bgStyle,
+    },
   };
 }
 
 async function userContext(userId: string | undefined, eventIds: string[]) {
-  if (!userId) return { registered: new Set<string>(), bookmarked: new Set<string>() };
+  if (!userId || eventIds.length === 0) {
+    return { registered: new Set<string>(), bookmarked: new Set<string>() };
+  }
   const [regs, marks] = await Promise.all([
     prisma.registration.findMany({ where: { userId, eventId: { in: eventIds } }, select: { eventId: true } }),
     prisma.bookmark.findMany({ where: { userId, eventId: { in: eventIds } }, select: { eventId: true } }),
@@ -65,13 +80,17 @@ export const listQuery = z.object({
   hasSeats: z.enum(["true", "false"]).optional(),
   highPoints: z.enum(["true", "false"]).optional(),
   saved: z.enum(["true", "false"]).optional(),
+  clubId: z.string().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
 export async function listEvents(query: z.infer<typeof listQuery>, userId?: string) {
-  const where: any = {};
+  const where: any = { status: "APPROVED" };
   if (query.category && query.category !== "all") where.category = query.category;
+  if (query.clubId) where.clubId = query.clubId;
   if (query.highPoints === "true") where.points = { gte: 12 };
   if (query.from || query.to) {
     where.startTime = {
@@ -83,6 +102,7 @@ export async function listEvents(query: z.infer<typeof listQuery>, userId?: stri
     where.OR = [
       { title: { contains: query.q, mode: "insensitive" } },
       { shortDesc: { contains: query.q, mode: "insensitive" } },
+      { venue: { contains: query.q, mode: "insensitive" } },
       { club: { name: { contains: query.q, mode: "insensitive" } } },
     ];
   }
@@ -91,35 +111,63 @@ export async function listEvents(query: z.infer<typeof listQuery>, userId?: stri
     where.bookmarks = { some: { userId } };
   }
 
-  const rows = await loadRows(where);
+  const total = await prisma.event.count({ where });
+  const skip = (query.page - 1) * query.limit;
+  const rows = await loadRows(where, query.limit, skip);
   const ctx = await userContext(userId, rows.map((r) => r.id));
   let out = rows.map((r) => serializeEvent(r, ctx));
   if (query.hasSeats === "true") out = out.filter((e) => e.seatsLeft > 0);
-  return out;
+  return {
+    events: out,
+    total,
+    page: query.page,
+    limit: query.limit,
+    totalPages: Math.max(1, Math.ceil(total / query.limit)),
+  };
+}
+
+export async function listMyClubEvents(user: { id: string; role: string }) {
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { id: true, role: true, coordinatorClubId: true },
+  });
+  if (!dbUser) throw new HttpError(401, "Account no longer exists");
+
+  const where =
+    dbUser.role === "PROCTOR"
+      ? {}
+      : dbUser.coordinatorClubId
+      ? { clubId: dbUser.coordinatorClubId }
+      : { organizerId: dbUser.id };
+
+  const rows = await loadRows(where);
+  const ctx = await userContext(dbUser.id, rows.map((r) => r.id));
+  return rows.map((r) => serializeEvent(r, ctx));
 }
 
 export async function getEvent(id: string, userId?: string) {
   const rows = await loadRows({ id });
   if (!rows[0]) throw new HttpError(404, "Event not found");
-  return serializeEvent(rows[0], await userContext(userId, [id]));
+  const ev = rows[0];
+  if (ev.status !== "APPROVED") {
+    if (!userId) throw new HttpError(404, "Event not found");
+    const u = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, coordinatorClubId: true },
+    });
+    const isOwner = ev.organizerId === userId || u?.coordinatorClubId === ev.clubId;
+    if (u?.role !== "PROCTOR" && !isOwner) throw new HttpError(404, "Event not found");
+  }
+  return serializeEvent(ev, await userContext(userId, [id]));
 }
 
 /* ---------- clash detection ---------- */
 
-/** Events the user is registered for that overlap [start, end). Overlap: a.start < b.end && a.end > b.start */
-export async function findClashes(userId: string, start: Date, end: Date, excludeEventId?: string) {
-  return prisma.event.findMany({
-    where: {
-      id: excludeEventId ? { not: excludeEventId } : undefined,
-      registrations: { some: { userId } },
-      startTime: { lt: end },
-      endTime: { gt: start },
-    },
-    select: { id: true, title: true, venue: true, startTime: true, endTime: true },
-  });
-}
-
-const clashDto = (c: { id: string; title: string; venue: string; startTime: Date; endTime: Date }, start: Date, end: Date) => ({
+const clashDto = (
+  c: { id: string; title: string; venue: string; startTime: Date; endTime: Date },
+  start: Date,
+  end: Date
+) => ({
   id: c.id,
   title: c.title,
   venue: c.venue,
@@ -136,15 +184,24 @@ export const registerBody = z.object({
   usn: z.string().trim().max(20).optional(),
   name: z.string().trim().max(80).optional(),
   teamName: z.string().trim().max(80).optional(),
-  force: z.boolean().optional(), // user confirmed registering despite a clash
+  force: z.boolean().optional(),
 });
 
 export async function registerForEvent(userId: string, eventId: string, body: z.infer<typeof registerBody>) {
+  const userRecord = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, coordinatorClubId: true },
+  });
+  if (!userRecord) throw new HttpError(401, "Account not found");
+
   const result = await prisma.$transaction(async (tx) => {
-    // Lock the event row so two students can't take the last seat at the same time
     await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
     const event = await tx.event.findUnique({ where: { id: eventId } });
     if (!event) throw new HttpError(404, "Event not found");
+    if (event.status !== "APPROVED") throw new HttpError(400, "Event is not open for registration");
+    if (event.organizerId === userId || (userRecord.coordinatorClubId && userRecord.coordinatorClubId === event.clubId)) {
+      throw new HttpError(403, "Coordinators cannot register for their own club's event");
+    }
     if (event.endTime < new Date()) throw new HttpError(400, "This event has already ended");
 
     const existing = await tx.registration.findUnique({ where: { userId_eventId: { userId, eventId } } });
@@ -223,26 +280,28 @@ export async function setBookmark(userId: string, eventId: string, on: boolean) 
   return { bookmarked: on };
 }
 
-/* ---------- organizer CRUD ---------- */
+/* ---------- coordinator CRUD ---------- */
 
-const coordinator = z.object({ name: z.string(), role: z.string(), contact: z.string() });
+const coordinatorSchema = z.object({ name: z.string(), role: z.string(), contact: z.string() });
 
 export const eventBody = z.object({
   title: z.string().trim().min(3).max(150),
-  clubId: z.string().min(1),
+  clubId: z.string().min(1).optional(),
   category: z.enum(["technical", "cultural", "hardware", "sports", "volunteering", "recruitment"]),
   shortDesc: z.string().trim().min(1).max(300),
   fullDesc: z.string().trim().min(1),
   venue: z.string().trim().min(1).max(150),
-  startTime: z.string().min(1), // "2026-10-24T09:00:00" (IST) or ISO with offset
+  startTime: z.string().min(1),
   endTime: z.string().min(1),
-  points: z.number().int().min(0).max(100).default(0),
+  points: z.number().int().min(0).max(50).default(0),
   totalSeats: z.number().int().min(1).max(100000),
   eligibility: z.string().trim().min(1),
   entryFee: z.string().trim().default("Free Entry"),
   posterBg: z.string().trim().optional(),
-  coordinators: z.array(coordinator).default([]),
+  posterUrl: z.string().trim().optional().nullable(),
+  coordinators: z.array(coordinatorSchema).default([]),
   prerequisites: z.array(z.string()).default([]),
+  submit: z.boolean().optional(),
 });
 
 function parseTimes(startTime: string, endTime: string) {
@@ -253,39 +312,140 @@ function parseTimes(startTime: string, endTime: string) {
   return { start, end };
 }
 
-export async function createEvent(organizerId: string, body: z.infer<typeof eventBody>) {
-  const { start, end } = parseTimes(body.startTime, body.endTime);
-  const club = await prisma.club.findUnique({ where: { id: body.clubId } });
-  if (!club) throw new HttpError(400, "Unknown clubId");
-  const { startTime: _s, endTime: _e, ...rest } = body;
-  const created = await prisma.event.create({
-    data: { ...rest, startTime: start, endTime: end, organizerId, posterBg: body.posterBg ?? undefined },
+export async function createEvent(
+  user: { id: string; role: string },
+  body: z.infer<typeof eventBody>
+) {
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { id: true, role: true, coordinatorClubId: true },
   });
-  return getEvent(created.id, organizerId);
+  if (!dbUser) throw new HttpError(401, "Account not found");
+
+  let targetClubId = body.clubId;
+  if (dbUser.role === "COORDINATOR") {
+    if (!dbUser.coordinatorClubId) {
+      throw new HttpError(403, "You are not linked to any club yet. Ask a proctor to assign your club.");
+    }
+    if (targetClubId && targetClubId !== dbUser.coordinatorClubId) {
+      throw new HttpError(403, "Coordinators can only create events for their assigned club");
+    }
+    targetClubId = dbUser.coordinatorClubId;
+  }
+  if (!targetClubId) throw new HttpError(400, "clubId is required");
+
+  const club = await prisma.club.findUnique({ where: { id: targetClubId } });
+  if (!club) throw new HttpError(400, "Unknown clubId");
+
+  const { start, end } = parseTimes(body.startTime, body.endTime);
+  const { startTime: _s, endTime: _e, submit, clubId: _cid, ...rest } = body;
+  const created = await prisma.event.create({
+    data: {
+      ...rest,
+      clubId: targetClubId,
+      organizerId: dbUser.id,
+      startTime: start,
+      endTime: end,
+      proposedPoints: body.points,
+      points: body.points,
+      status: submit ? "PENDING" : "DRAFT",
+      posterBg: body.posterBg ?? undefined,
+    },
+  });
+  return getEvent(created.id, dbUser.id);
 }
 
-async function assertCanManage(eventId: string, user: { id: string; role: string }) {
+export async function assertCanManage(eventId: string, user: { id: string; role: string }) {
   const ev = await prisma.event.findUnique({ where: { id: eventId } });
   if (!ev) throw new HttpError(404, "Event not found");
-  if (user.role !== "ADMIN" && ev.organizerId !== user.id) throw new HttpError(403, "You can only manage your own events");
+  if (user.role === "PROCTOR") return ev;
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { coordinatorClubId: true },
+  });
+  const sameClub = dbUser?.coordinatorClubId && dbUser.coordinatorClubId === ev.clubId;
+  if (ev.organizerId !== user.id && !sameClub) {
+    throw new HttpError(403, "You can only manage your own club's events");
+  }
   return ev;
 }
 
-export async function updateEvent(eventId: string, user: { id: string; role: string }, body: Partial<z.infer<typeof eventBody>>) {
+export async function updateEvent(
+  eventId: string,
+  user: { id: string; role: string },
+  body: Partial<z.infer<typeof eventBody>>
+) {
   const ev = await assertCanManage(eventId, user);
   const data: any = { ...body };
   delete data.startTime;
   delete data.endTime;
+  delete data.submit;
+
+  if (user.role === "COORDINATOR") {
+    delete data.clubId;
+  } else if (body.clubId !== undefined) {
+    const club = await prisma.club.findUnique({ where: { id: body.clubId } });
+    if (!club) throw new HttpError(400, "Unknown clubId");
+  }
+
   const start = body.startTime ? parseIst(body.startTime) : ev.startTime;
   const end = body.endTime ? parseIst(body.endTime) : ev.endTime;
-  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) throw new HttpError(400, "Invalid time range");
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+    throw new HttpError(400, "Invalid time range");
+  }
   data.startTime = start;
   data.endTime = end;
+
   if (body.totalSeats !== undefined) {
     const taken = await prisma.registration.count({ where: { eventId } });
-    if (body.totalSeats < taken) throw new HttpError(400, `Already ${taken} registrations; seats can't go below that`);
+    if (body.totalSeats < taken) {
+      throw new HttpError(400, `Already ${taken} registrations; seats can't go below that`);
+    }
   }
+
+  if (body.points !== undefined) {
+    data.proposedPoints = body.points;
+  }
+
+  // Material edits to an APPROVED event by a coordinator send it back to PENDING
+  const materialTimeChanged = start.getTime() !== ev.startTime.getTime() || end.getTime() !== ev.endTime.getTime();
+  const materialVenueChanged = body.venue !== undefined && body.venue !== ev.venue;
+  const materialPointsChanged = body.points !== undefined && body.points !== ev.proposedPoints;
+
+  if (
+    user.role !== "PROCTOR" &&
+    ev.status === "APPROVED" &&
+    (materialTimeChanged || materialVenueChanged || materialPointsChanged)
+  ) {
+    data.status = "PENDING";
+    data.approvedPoints = null;
+    data.rejectionReason = null;
+  } else if (body.submit) {
+    data.status = "PENDING";
+    data.rejectionReason = null;
+  } else if (ev.status === "REJECTED") {
+    data.rejectionReason = null;
+    data.status = "DRAFT";
+  }
+
   await prisma.event.update({ where: { id: eventId }, data });
+  return getEvent(eventId, user.id);
+}
+
+export async function submitEventForApproval(eventId: string, user: { id: string; role: string }) {
+  const ev = await assertCanManage(eventId, user);
+  if (ev.status === "APPROVED") throw new HttpError(400, "Event is already approved");
+  await prisma.event.update({
+    where: { id: eventId },
+    data: { status: "PENDING", rejectionReason: null },
+  });
+  return getEvent(eventId, user.id);
+}
+
+export async function setEventPoster(eventId: string, user: { id: string; role: string }, posterUrl: string) {
+  await assertCanManage(eventId, user);
+  await prisma.event.update({ where: { id: eventId }, data: { posterUrl } });
   return getEvent(eventId, user.id);
 }
 
@@ -302,32 +462,49 @@ export async function listRegistrations(eventId: string, user: { id: string; rol
     include: { user: { select: { id: true, name: true, email: true, usn: true, branch: true, semester: true } } },
   });
   return rows.map((r) => ({
-    id: r.id, registeredAt: r.createdAt, teamName: r.teamName, usn: r.usn ?? r.user.usn, name: r.name ?? r.user.name,
-    email: r.user.email, branch: r.user.branch, semester: r.user.semester,
+    id: r.id,
+    registeredAt: r.createdAt,
+    teamName: r.teamName,
+    usn: r.usn ?? r.user.usn,
+    name: r.name ?? r.user.name,
+    email: r.user.email,
+    branch: r.user.branch,
+    semester: r.user.semester,
   }));
 }
 
-/** After the event: gives every registered student a verified activity entry with the event's points. Safe to call twice. */
+/** After the event: gives every registered student a verified activity entry with approved/event points. */
 export async function completeEvent(eventId: string, user: { id: string; role: string }) {
   const ev = await assertCanManage(eventId, user);
+  if (ev.status !== "APPROVED") throw new HttpError(400, "Only approved events can be marked complete");
   if (ev.startTime > new Date()) throw new HttpError(400, "Event hasn't started yet");
+  const awardPoints = ev.approvedPoints ?? ev.points;
   const regs = await prisma.registration.findMany({ where: { eventId }, select: { userId: true } });
   const labels: Record<string, string> = {
-    technical: "Technical", cultural: "Cultural", hardware: "Technical", sports: "Sports",
-    volunteering: "Social Service", recruitment: "Club Activity",
+    technical: "Technical",
+    cultural: "Cultural",
+    hardware: "Technical",
+    sports: "Sports",
+    volunteering: "Social Service",
+    recruitment: "Club Activity",
   };
   await prisma.$transaction([
     ...regs.map((r) =>
       prisma.activity.upsert({
         where: { userId_eventId: { userId: r.userId, eventId } },
         create: {
-          userId: r.userId, eventId, title: ev.title, category: labels[ev.category] ?? "Other",
-          date: ev.startTime, points: ev.points, status: "verified",
+          userId: r.userId,
+          eventId,
+          title: ev.title,
+          category: labels[ev.category] ?? "Other",
+          date: ev.startTime,
+          points: awardPoints,
+          status: "verified",
         },
         update: {},
       })
     ),
     prisma.event.update({ where: { id: eventId }, data: { completed: true } }),
   ]);
-  return { awarded: regs.length, points: ev.points };
+  return { awarded: regs.length, points: awardPoints };
 }

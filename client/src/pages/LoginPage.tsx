@@ -1,46 +1,94 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, Sparkles, KeyRound } from 'lucide-react';
+import { ArrowRight, ShieldCheck, KeyRound, UserPlus } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { getErrorMessage } from '../services/api';
 
 export default function LoginPage() {
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const navigate = useNavigate();
 
-  const handleLogin = (e: React.FormEvent) => {
+  // Sign-up fields
+  const [name, setName] = useState('');
+  const [usn, setUsn] = useState('');
+  const [branch, setBranch] = useState('CSE');
+  const [semester, setSemester] = useState('5');
+  const [gradYear, setGradYear] = useState('2026');
+
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const navigate = useNavigate();
+  const { user, login, register } = useAuth();
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    if (user) {
+      navigate(user.role === 'PROCTOR' ? '/dashboard/proctor' : '/dashboard', { replace: true });
+    }
+  }, [user, navigate]);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
-    if (!email.toLowerCase().endsWith('@bmsce.ac.in')) {
+    if (!email.trim().toLowerCase().endsWith('@bmsce.ac.in')) {
       setError('Please use your official college email (@bmsce.ac.in)');
       return;
     }
-
-    // Direct to the events dashboard upon login
-    navigate('/dashboard');
+    setSubmitting(true);
+    try {
+      const signedUser = await login(email.trim(), password);
+      showToast(`Welcome back, ${signedUser.name}`, 'success');
+      navigate(signedUser.role === 'PROCTOR' ? '/dashboard/proctor' : '/dashboard');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleDemoFill = () => {
-    setEmail('rahul.cs22@bmsce.ac.in');
-    setPassword('bmsce123');
-    navigate('/dashboard');
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!email.trim().toLowerCase().endsWith('@bmsce.ac.in')) {
+      setError('Please use your official college email (@bmsce.ac.in)');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const created = await register({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        usn: usn.trim() ? usn.trim().toUpperCase() : undefined,
+        branch: branch.trim() || undefined,
+        semester: semester ? Number(semester) : undefined,
+        gradYear: gradYear ? Number(gradYear) : undefined,
+      });
+      showToast(`Account created! Welcome to Campusly, ${created.name}`, 'success');
+      navigate('/dashboard');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="min-h-screen w-full flex flex-col md:flex-row bg-[#F7F6F2] text-[#2b2622] font-sans selection:bg-[#C34A2C] selection:text-white">
-      
-      {/* 60% Left Section: Full Comic Artwork Panel */}
-      <div className="md:w-[58%] lg:w-[62%] relative min-h-[380px] md:min-h-screen bg-zinc-950 border-b-[1.5px] md:border-b-0 md:border-r-[1.5px] border-[#2b2622] overflow-hidden flex flex-col justify-between p-6 md:p-10">
-        
-        {/* Full-bleed illustration */}
+      {/* Left Artwork Panel */}
+      <div className="md:w-[58%] lg:w-[62%] relative min-h-[280px] md:min-h-screen bg-zinc-950 border-b-[1.5px] md:border-b-0 md:border-r-[1.5px] border-[#2b2622] overflow-hidden flex flex-col justify-between p-6 md:p-10">
         <img
           src="/campus.png"
           alt="BMSCE Academic Block"
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
 
-        {/* Top Comic Panel Tags */}
         <div className="relative z-10 flex items-center justify-between">
           <div className="inline-flex items-center gap-2 bg-[#2b2622]/90 text-white border-[1.5px] border-white/20 rounded-[6px] px-3.5 py-1.5 text-[11px] font-mono font-bold tracking-wider backdrop-blur-md shadow-[2px_2px_0px_rgba(0,0,0,0.4)]">
             <span>🏛</span> BMS COLLEGE OF ENGINEERING // BENGALURU
@@ -50,7 +98,6 @@ export default function LoginPage() {
           </span>
         </div>
 
-        {/* Bottom Architectural Info Badges */}
         <div className="relative z-10 hidden sm:flex items-center justify-between font-mono text-[11px] font-bold">
           <div className="inline-flex items-center gap-2 bg-[#2b2622]/90 text-white border-[1.5px] border-white/20 rounded-[6px] px-3 py-1.5 shadow-[2px_2px_0px_rgba(0,0,0,0.4)] backdrop-blur-md">
             <span className="w-2 h-2 rounded-full bg-[#C34A2C] border border-white"></span>
@@ -63,20 +110,17 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* 40% Right Section: Clean Neo-Brutalist Terminal */}
-      <div className="md:w-[42%] lg:w-[38%] flex flex-col justify-between p-6 sm:p-8 lg:p-12 bg-[#F7F6F2] relative overflow-y-auto">
-        
-        {/* Drafting Dot Grid Texture */}
-        <div 
+      {/* Right Unified Auth Terminal */}
+      <div className="md:w-[42%] lg:w-[38%] flex flex-col justify-between p-6 sm:p-8 lg:p-10 bg-[#F7F6F2] relative overflow-y-auto">
+        <div
           className="absolute inset-0 opacity-[0.16] pointer-events-none"
           style={{
             backgroundImage: 'radial-gradient(#2b2622 1.3px, transparent 1.3px)',
-            backgroundSize: '18px 18px'
+            backgroundSize: '18px 18px',
           }}
-        ></div>
+        />
 
-        {/* Top Header & Branding */}
-        <div className="relative z-10 space-y-4">
+        <div className="relative z-10 space-y-3">
           <div className="flex items-center justify-between border-b-[1.5px] border-[#2b2622] pb-3">
             <div className="flex items-center gap-2">
               <span className="font-sans text-2xl font-black tracking-tight text-[#2b2622]">
@@ -91,26 +135,47 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <div className="space-y-1.5 pt-1">
-            <h1 className="text-2xl lg:text-[28px] font-black tracking-tight text-[#2b2622] leading-tight">
-              All BMSCE events, clubs & credits in one place.
+          <div className="space-y-1 pt-1">
+            <h1 className="text-2xl lg:text-[26px] font-black tracking-tight text-[#2b2622] leading-tight">
+              All BMSCE events, clubs &amp; credits in one place.
             </h1>
             <p className="text-xs font-mono text-zinc-600 leading-relaxed">
-              Automated clash detection, verified AICTE activity ledgers, and team squad matchmaker.
+              Sign in with your BMSCE email. Your workspace adapts automatically to your institutional role.
             </p>
           </div>
         </div>
 
-        {/* Student Workspace Card */}
-        <div className="relative z-10 my-6 bg-white border-[1.5px] border-[#2b2622] rounded-[6px] shadow-[4px_4px_0px_#2b2622] p-6 sm:p-7">
-          
-          <div className="flex items-center justify-between mb-5 pb-3 border-b border-zinc-200">
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-700 flex items-center gap-1.5">
-              <KeyRound size={13} className="text-[#C34A2C]" /> Student Workspace
-            </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-[4px] bg-emerald-50 text-emerald-800 border border-emerald-400 font-bold">
-              ● Portal Online
-            </span>
+        <div className="relative z-10 my-5 bg-white border-[1.5px] border-[#2b2622] rounded-[6px] shadow-[4px_4px_0px_#2b2622] p-5 sm:p-6">
+          {/* Sign In / Sign Up Switcher */}
+          <div className="flex border-[1.5px] border-[#2b2622] rounded-[6px] overflow-hidden mb-5 font-mono text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+              }}
+              className={`flex-1 py-2 flex items-center justify-center gap-1.5 transition-colors ${
+                mode === 'login'
+                  ? 'bg-[#2b2622] text-white'
+                  : 'bg-[#F7F6F2] text-[#2b2622] hover:bg-zinc-200/70'
+              }`}
+            >
+              <KeyRound size={13} /> Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError('');
+              }}
+              className={`flex-1 py-2 flex items-center justify-center gap-1.5 transition-colors border-l-[1.5px] border-[#2b2622] ${
+                mode === 'register'
+                  ? 'bg-[#2b2622] text-white'
+                  : 'bg-[#F7F6F2] text-[#2b2622] hover:bg-zinc-200/70'
+              }`}
+            >
+              <UserPlus size={13} /> Student Sign Up
+            </button>
           </div>
 
           {error && (
@@ -119,76 +184,161 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-mono font-bold uppercase tracking-wider mb-1 text-[#2b2622]">
-                Institutional Email
-              </label>
-              <input
-                type="email"
-                required
-                placeholder="rahul.cs22@bmsce.ac.in"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
-              />
-              <span className="block text-[10px] font-mono text-zinc-500 mt-1 flex items-center gap-1">
-                <ShieldCheck size={11} className="text-emerald-600" /> Must end with @bmsce.ac.in
-              </span>
-            </div>
+          {mode === 'login' ? (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider mb-1 text-[#2b2622]">
+                  Institutional Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="name@bmsce.ac.in"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
+                />
+                <span className="text-[10px] font-mono text-zinc-500 mt-1 flex items-center gap-1">
+                  <ShieldCheck size={11} className="text-emerald-600" /> Official @bmsce.ac.in email required
+                </span>
+              </div>
 
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="block text-xs font-mono font-bold uppercase tracking-wider text-[#2b2622]">
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider mb-1 text-[#2b2622]">
                   Password
                 </label>
-                <a href="#" className="text-[11px] font-mono text-zinc-500 hover:text-[#2b2622] hover:underline">
-                  Forgot?
-                </a>
+                <input
+                  type="password"
+                  required
+                  placeholder="••••••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
+                />
               </div>
-              <input
-                type="password"
-                required
-                placeholder="••••••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
-              />
-            </div>
 
-            <button
-              type="submit"
-              className="w-full bg-[#C34A2C] text-white font-mono text-xs font-bold py-3 rounded-[6px] border-[1.5px] border-[#2b2622] shadow-[2px_2px_0px_#2b2622] flex items-center justify-center gap-2 hover:bg-[#AA3D22] transition-all active:translate-x-0.5 active:translate-y-0.5 mt-2"
-            >
-              Sign In to Workspace <ArrowRight size={14} />
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full disabled:opacity-60 bg-[#C34A2C] text-white font-mono text-xs font-bold py-3 rounded-[6px] border-[1.5px] border-[#2b2622] shadow-[2px_2px_0px_#2b2622] flex items-center justify-center gap-2 hover:bg-[#AA3D22] transition-all active:translate-x-0.5 active:translate-y-0.5"
+              >
+                {submitting ? 'Signing in…' : 'Sign In to Campusly'} <ArrowRight size={14} />
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleRegister} className="space-y-3">
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  placeholder="e.g., Priya Nair"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white"
+                />
+              </div>
 
-          {/* 1-Click Demo Fill */}
-          <div className="mt-5 pt-4 border-t border-zinc-200">
-            <button
-              type="button"
-              onClick={handleDemoFill}
-              className="w-full bg-[#F7F6F2] text-[#2b2622] font-mono text-xs font-bold py-2.5 px-3 rounded-[6px] border-[1.5px] border-[#2b2622] shadow-[2px_2px_0px_#2b2622] hover:bg-white flex items-center justify-between transition-all active:translate-x-0.5 active:translate-y-0.5"
-            >
-              <span className="flex items-center gap-1.5">
-                <Sparkles size={13} className="text-[#C34A2C]" />
-                <span>Demo Student Access</span>
-              </span>
-              <span className="text-[10px] font-bold bg-[#C34A2C]/10 text-[#C34A2C] px-1.5 py-0.5 rounded border border-[#C34A2C]/30">
-                1-Click &rarr;
-              </span>
-            </button>
-          </div>
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider mb-1">
+                  BMSCE Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="name@bmsce.ac.in"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider mb-1">
+                  Password * (8+ chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  placeholder="At least 8 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-mono font-bold mb-1">USN</label>
+                  <input
+                    type="text"
+                    placeholder="1BM23CS099"
+                    value={usn}
+                    onChange={(e) => setUsn(e.target.value.toUpperCase())}
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono font-bold mb-1">Branch</label>
+                  <select
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white"
+                  >
+                    <option value="CSE">CSE</option>
+                    <option value="ISE">ISE</option>
+                    <option value="ECE">ECE</option>
+                    <option value="EEE">EEE</option>
+                    <option value="MECH">MECH</option>
+                    <option value="AERO">AERO</option>
+                    <option value="CIVIL">CIVIL</option>
+                    <option value="AIML">AI &amp; ML</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono font-bold mb-1">Semester</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={semester}
+                    onChange={(e) => setSemester(e.target.value)}
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono font-bold mb-1">Grad Year</label>
+                  <input
+                    type="number"
+                    min={2024}
+                    max={2035}
+                    value={gradYear}
+                    onChange={(e) => setGradYear(e.target.value)}
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full disabled:opacity-60 bg-[#C34A2C] text-white font-mono text-xs font-bold py-3 rounded-[6px] border-[1.5px] border-[#2b2622] shadow-[2px_2px_0px_#2b2622] flex items-center justify-center gap-2 hover:bg-[#AA3D22] transition-all"
+              >
+                {submitting ? 'Creating Account…' : 'Create Student Account'} <ArrowRight size={14} />
+              </button>
+            </form>
+          )}
         </div>
 
-        {/* Footer Meta */}
         <div className="relative z-10 text-center border-t border-zinc-300 pt-3">
           <p className="text-[10px] font-mono text-zinc-500 font-medium">
-            Autonomous Student Affairs & Clubs Directorate • BMSCE 2026
+            Autonomous Student Affairs &amp; Clubs Directorate • BMSCE 2026
           </p>
         </div>
-
       </div>
     </div>
   );

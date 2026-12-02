@@ -1,6 +1,7 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { optionalAuth, requireAuth, requireRole } from "../middleware/auth";
+import { uploadCertificateMiddleware, uploadPosterMiddleware } from "../middleware/upload";
 import * as auth from "../controllers/authController";
 import * as ev from "../controllers/eventController";
 import * as club from "../controllers/clubController";
@@ -8,6 +9,8 @@ import * as cal from "../controllers/calendarController";
 import * as act from "../controllers/activityController";
 import * as rem from "../controllers/reminderController";
 import * as squad from "../controllers/squadController";
+import * as stall from "../controllers/stallController";
+import * as proctor from "../controllers/proctorController";
 
 const r = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
@@ -21,15 +24,18 @@ r.get("/auth/me", requireAuth, auth.me);
 r.patch("/auth/me", requireAuth, auth.updateMe);
 r.post("/auth/change-password", requireAuth, auth.changePassword);
 
-// Events (public feed; optionalAuth fills isRegistered / isBookmarked when logged in)
-const organizer = requireRole("ORGANIZER", "ADMIN");
+// Events (public feed returns only APPROVED events)
+const coordinator = requireRole("COORDINATOR", "PROCTOR");
 r.get("/events", optionalAuth, ev.list);
+r.get("/events/mine", requireAuth, coordinator, ev.mine);
 r.get("/events/:id", optionalAuth, ev.get);
-r.post("/events", requireAuth, organizer, ev.create);
-r.put("/events/:id", requireAuth, organizer, ev.update);
-r.delete("/events/:id", requireAuth, organizer, ev.remove);
-r.get("/events/:id/registrations", requireAuth, organizer, ev.registrations);
-r.post("/events/:id/complete", requireAuth, organizer, ev.complete);
+r.post("/events", requireAuth, coordinator, ev.create);
+r.put("/events/:id", requireAuth, coordinator, ev.update);
+r.post("/events/:id/submit", requireAuth, coordinator, ev.submit);
+r.post("/events/:id/poster", requireAuth, coordinator, uploadPosterMiddleware, ev.uploadPoster);
+r.delete("/events/:id", requireAuth, coordinator, ev.remove);
+r.get("/events/:id/registrations", requireAuth, coordinator, ev.registrations);
+r.post("/events/:id/complete", requireAuth, coordinator, ev.complete);
 r.post("/events/:id/register", requireAuth, ev.register);
 r.delete("/events/:id/register", requireAuth, ev.unregister);
 r.put("/events/:id/bookmark", requireAuth, ev.bookmark);
@@ -38,8 +44,8 @@ r.delete("/events/:id/bookmark", requireAuth, ev.unbookmark);
 // Clubs
 r.get("/clubs", club.list);
 r.get("/clubs/:id", club.get);
-r.post("/clubs", requireAuth, requireRole("ADMIN"), club.create);
-r.put("/clubs/:id", requireAuth, requireRole("ADMIN"), club.update);
+r.post("/clubs", requireAuth, requireRole("PROCTOR"), club.create);
+r.put("/clubs/:id", requireAuth, requireRole("PROCTOR"), club.update);
 
 // Calendar
 r.get("/calendar/my", requireAuth, cal.mine);
@@ -47,9 +53,15 @@ r.get("/calendar/export.ics", requireAuth, cal.exportIcs);
 
 // Portfolio / activity points
 r.get("/portfolio", requireAuth, act.portfolio);
-r.post("/activities", requireAuth, act.submit);
-r.get("/activities/pending", requireAuth, requireRole("ADMIN"), act.pendingQueue);
-r.patch("/activities/:id/status", requireAuth, requireRole("ADMIN"), act.setStatus);
+r.post("/activities", requireAuth, uploadCertificateMiddleware, act.submit);
+r.get("/activities/:id/proof", requireAuth, act.getProof);
+r.delete("/activities/:id", requireAuth, act.remove);
+
+// Stalls
+r.get("/stalls", stall.list);
+r.get("/stalls/mine", requireAuth, stall.mine);
+r.post("/stalls", requireAuth, uploadPosterMiddleware, stall.create);
+r.delete("/stalls/:id", requireAuth, stall.remove);
 
 // Reminders
 r.get("/reminders", requireAuth, rem.list);
@@ -61,5 +73,18 @@ r.delete("/reminders/:id", requireAuth, rem.remove);
 r.get("/squads", squad.list);
 r.post("/squads", requireAuth, squad.create);
 r.delete("/squads/:id", requireAuth, squad.remove);
+
+// Proctor Administration
+const proctorOnly = requireRole("PROCTOR");
+r.get("/proctor/events/pending", requireAuth, proctorOnly, proctor.pendingEvents);
+r.patch("/proctor/events/:id/decision", requireAuth, proctorOnly, proctor.decideEvent);
+r.get("/proctor/activities/pending", requireAuth, proctorOnly, proctor.pendingActivities);
+r.patch("/proctor/activities/:id/status", requireAuth, proctorOnly, proctor.decideActivity);
+r.get("/proctor/stalls/pending", requireAuth, proctorOnly, proctor.pendingStalls);
+r.patch("/proctor/stalls/:id/decision", requireAuth, proctorOnly, proctor.decideStall);
+r.get("/proctor/students", requireAuth, proctorOnly, proctor.listStudents);
+r.get("/proctor/coordinators", requireAuth, proctorOnly, proctor.listCoordinators);
+r.patch("/proctor/coordinators/:userId", requireAuth, proctorOnly, proctor.assignCoordinator);
+r.get("/proctor/audit-logs", requireAuth, proctorOnly, proctor.listAuditLogs);
 
 export default r;

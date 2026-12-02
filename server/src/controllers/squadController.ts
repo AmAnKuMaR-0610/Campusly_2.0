@@ -38,7 +38,7 @@ export const create: RequestHandler = async (req, res) => {
 export const remove: RequestHandler = async (req, res) => {
   const s = await prisma.squad.findUnique({ where: { id: req.params.id as string } });
   if (!s) throw new HttpError(404, "Post not found");
-  if (s.authorId !== req.user!.id && req.user!.role !== "ADMIN") throw new HttpError(403, "Not your post");
+  if (s.authorId !== req.user!.id && req.user!.role !== "PROCTOR") throw new HttpError(403, "Not your post");
   await prisma.squad.delete({ where: { id: s.id } });
   res.status(204).end();
 };
