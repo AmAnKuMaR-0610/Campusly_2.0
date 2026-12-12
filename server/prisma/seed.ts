@@ -105,6 +105,7 @@ async function main() {
         about: c.about,
         department: c.department,
         recruitmentStatus: c.recruitmentStatus,
+        isRecruiting: c.recruitmentStatus !== "closed",
         slotsAvailable: c.slotsAvailable ?? null,
         established: c.established ?? null,
         memberCount: c.memberCount,

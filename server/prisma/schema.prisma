@@ -103,6 +103,7 @@ model Club {
   about             String   @default("")
   department        String
   recruitmentStatus String   @default("open")
+  isRecruiting      Boolean  @default(true)
   slotsAvailable    Int?
   established       Int?
   memberCount       Int      @default(40)

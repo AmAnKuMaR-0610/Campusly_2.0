@@ -243,19 +243,30 @@ function EventFormDialog({
 
             <div>
               <label className="block font-bold mb-1 text-[var(--text-secondary)]">Organizing Club *</label>
-              <select
-                required
-                disabled={Boolean(lockedClubId)}
-                value={effectiveClubId}
-                onChange={(e) => setClubId(e.target.value)}
-                className="w-full campus-input rounded-xl p-2.5 disabled:opacity-75"
-              >
-                {clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.code})
-                  </option>
-                ))}
-              </select>
+              {lockedClubId ? (
+                <div className="w-full campus-input rounded-xl p-2.5 flex items-center justify-between gap-2 opacity-90 cursor-not-allowed">
+                  <span className="font-semibold truncate">
+                    {clubs.find((c) => c.id === lockedClubId)?.name ?? user?.coordinatorClub?.name}{' '}
+                    ({clubs.find((c) => c.id === lockedClubId)?.code ?? user?.coordinatorClub?.code})
+                  </span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-light)] text-[var(--accent)] shrink-0">
+                    Fixed to your club
+                  </span>
+                </div>
+              ) : (
+                <select
+                  required
+                  value={effectiveClubId}
+                  onChange={(e) => setClubId(e.target.value)}
+                  className="w-full campus-input rounded-xl p-2.5"
+                >
+                  {clubs.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.code})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>

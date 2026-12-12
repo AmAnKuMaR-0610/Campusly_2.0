@@ -71,6 +71,7 @@ export interface Club {
   about?: string;
   department: string;
   recruitmentStatus: string;
+  isRecruiting?: boolean;
   slotsAvailable?: number | null;
   established?: number | null;
   memberCount?: number;

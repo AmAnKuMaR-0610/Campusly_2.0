@@ -12,6 +12,7 @@ const clubBody = z.object({
   about: z.string().trim().default(""),
   department: z.string().trim().min(1),
   recruitmentStatus: z.string().trim().default("open"),
+  isRecruiting: z.boolean().default(true),
   slotsAvailable: z.number().int().min(0).optional(),
   themeKey: z.string().trim().default("default"),
   accentColor: z.string().trim().default("#4F46E5"),
@@ -33,7 +34,7 @@ export const list: RequestHandler = async (req, res) => {
   });
 
   const filtered = rows.filter((c) => {
-    if (auditionsOpen && !["open", "interviewing"].includes(c.recruitmentStatus.toLowerCase())) {
+    if (auditionsOpen && !c.isRecruiting) {
       return false;
     }
     if (category && category !== "all") {
@@ -84,4 +85,33 @@ export const update: RequestHandler = async (req, res) => {
   const exists = await prisma.club.findUnique({ where: { id: req.params.id as string } });
   if (!exists) throw new HttpError(404, "Club not found");
   res.json({ club: await prisma.club.update({ where: { id: exists.id }, data: clubBody.partial().parse(req.body) }) });
+};
+
+export const setRecruitment: RequestHandler = async (req, res) => {
+  const { isRecruiting } = z.object({ isRecruiting: z.boolean() }).parse(req.body);
+  const club = await prisma.club.findUnique({ where: { id: req.params.id as string } });
+  if (!club) throw new HttpError(404, "Club not found");
+
+  if (req.user!.role !== "PROCTOR") {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: { coordinatorClubId: true },
+    });
+    if (!dbUser?.coordinatorClubId || dbUser.coordinatorClubId !== club.id) {
+      throw new HttpError(403, "Coordinators can only toggle recruitment status for their own club");
+    }
+  }
+
+  const updated = await prisma.club.update({
+    where: { id: club.id },
+    data: {
+      isRecruiting,
+      recruitmentStatus: isRecruiting ? "open" : "closed",
+    },
+    include: {
+      _count: { select: { events: { where: { status: "APPROVED" } } } },
+    },
+  });
+
+  res.json({ club: updated });
 };

@@ -238,6 +238,11 @@ export const fetchClubDetail = async (
   id: string
 ): Promise<{ club: Club; events: CampusEvent[] }> => (await api.get(`/clubs/${id}`)).data;
 
+export const toggleClubRecruitmentApi = async (
+  id: string,
+  isRecruiting: boolean
+): Promise<Club> => (await api.patch(`/clubs/${id}/recruitment`, { isRecruiting })).data.club;
+
 /* ---- Calendar ---- */
 export const fetchMyCalendar = async (): Promise<CalendarData> =>
   (await api.get('/calendar')).data;

@@ -18,9 +18,16 @@ import {
   MapPin,
   Mail,
 } from 'lucide-react';
-import { fetchClubDetail, fetchClubsFiltered, getErrorMessage } from '../services/api';
+import {
+  fetchClubDetail,
+  fetchClubsFiltered,
+  getErrorMessage,
+  toggleClubRecruitmentApi,
+} from '../services/api';
 import type { CampusEvent, Club } from '../types';
 import { getClubTheme } from '../utils/clubThemes';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 const CATEGORY_TABS = [
   { key: 'all', label: 'All Organizations', Icon: LayoutGrid },
@@ -84,9 +91,12 @@ function clubHeaderStyle(category: string) {
 
 export default function ClubsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { showToast } = useToast();
 
   const [clubs, setClubs] = useState<Club[]>([]);
   const [totalClubs, setTotalClubs] = useState(0);
+  const [togglingClubId, setTogglingClubId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -131,6 +141,30 @@ export default function ClubsPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedClub]);
+
+  const canToggleRecruitment = (club: Club) =>
+    user?.role === 'PROCTOR' ||
+    (user?.role === 'COORDINATOR' && user.coordinatorClubId === club.id);
+
+  const handleToggleRecruitment = async (club: Club, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const current = club.isRecruiting ?? club.recruitmentStatus !== 'closed';
+    const next = !current;
+    setTogglingClubId(club.id);
+    try {
+      const updated = await toggleClubRecruitmentApi(club.id, next);
+      setClubs((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
+      setSelectedClub((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
+      showToast(
+        `${club.name} marked as ${updated.isRecruiting ? 'Recruiting' : 'Not recruiting'}`,
+        'success'
+      );
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setTogglingClubId(null);
+    }
+  };
 
   const openDossier = async (club: Club) => {
     setSelectedClub(club);
@@ -249,9 +283,8 @@ export default function ClubsPage() {
           {clubs.map((club) => {
             const style = clubHeaderStyle(club.category);
             const HeaderIcon = style.Icon;
-            const isRecruiting = ['open', 'interviewing'].includes(
-              club.recruitmentStatus.toLowerCase()
-            );
+            const isRecruiting = club.isRecruiting ?? club.recruitmentStatus !== 'closed';
+            const canToggle = canToggleRecruitment(club);
             const flagships = club.flagshipFests ?? [];
 
             return (
@@ -277,16 +310,34 @@ export default function ClubsPage() {
                     </span>
                   </div>
 
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                      isRecruiting
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                        : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]'
-                    }`}
-                  >
-                    {isRecruiting && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
-                    {isRecruiting ? 'Recruiting' : 'Closed'}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                        isRecruiting
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]'
+                      }`}
+                    >
+                      {isRecruiting && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                      {isRecruiting ? 'Recruiting' : 'Not recruiting'}
+                    </span>
+
+                    {canToggle && (
+                      <button
+                        type="button"
+                        disabled={togglingClubId === club.id}
+                        onClick={(e) => void handleToggleRecruitment(club, e)}
+                        title={
+                          isRecruiting
+                            ? 'Click to close recruiting'
+                            : 'Click to open recruiting'
+                        }
+                        className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] text-[10px] font-mono font-semibold disabled:opacity-50"
+                      >
+                        {togglingClubId === club.id ? '...' : isRecruiting ? 'Pause' : 'Open'}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Body */}

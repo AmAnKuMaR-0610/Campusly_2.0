@@ -432,9 +432,8 @@ export async function assertCanManage(eventId: string, user: { id: string; role:
     where: { id: user.id },
     select: { coordinatorClubId: true },
   });
-  const sameClub = dbUser?.coordinatorClubId && dbUser.coordinatorClubId === ev.clubId;
-  if (ev.organizerId !== user.id && !sameClub) {
-    throw new HttpError(403, "You can only manage your own club's events");
+  if (!dbUser?.coordinatorClubId || dbUser.coordinatorClubId !== ev.clubId) {
+    throw new HttpError(403, "Coordinators can only manage their assigned club's events");
   }
   return ev;
 }
@@ -451,6 +450,9 @@ export async function updateEvent(
   delete data.submit;
 
   if (user.role === "COORDINATOR") {
+    if (body.clubId !== undefined && body.clubId !== ev.clubId) {
+      throw new HttpError(403, "Coordinators cannot reassign events to another club");
+    }
     delete data.clubId;
   } else if (body.clubId !== undefined) {
     const club = await prisma.club.findUnique({ where: { id: body.clubId } });
