@@ -439,6 +439,18 @@ export const fetchProctorStudents = async (
     })
   ).data.students;
 
+export const updateProctorStudentApi = async (
+  userId: string,
+  body: {
+    name?: string;
+    usn?: string | null;
+    branch?: string | null;
+    semester?: number | null;
+    gradYear?: number | null;
+  }
+): Promise<ProctorStudent> =>
+  (await api.patch(`/proctor/students/${userId}`, body)).data.student;
+
 export const fetchProctorCoordinators = async (
   q?: string
 ): Promise<{

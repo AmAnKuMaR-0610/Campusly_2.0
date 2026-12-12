@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, User, Bell, Shield, LogOut, Check, KeyRound } from 'lucide-react';
+import { X, User, Bell, Shield, LogOut, Check, KeyRound, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { changePasswordApi, getErrorMessage, updateProfileApi } from '../services/api';
+import { changePasswordApi, getErrorMessage, updateProfileApi, type UpdateProfileInput } from '../services/api';
+import { ALLOWED_BRANCHES, validateUsnAndBranch } from '../utils/profileValidation';
 import type { AuthUser } from '../types';
 
 interface AccountSettingsModalProps {
@@ -23,7 +24,6 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<'profile' | 'security'>('profile');
-  const [name, setName] = useState(user.name ?? '');
   const [usn, setUsn] = useState(user.usn ?? '');
   const [branch, setBranch] = useState(user.branch ?? '');
   const [semester, setSemester] = useState(user.semester ? String(user.semester) : '');
@@ -31,6 +31,14 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
   const [emailNotify, setEmailNotify] = useState(user.emailReminders);
   const [clashAlerts, setClashAlerts] = useState(user.clashWarnings);
   const [saving, setSaving] = useState(false);
+
+  const isNameLocked = Boolean(user.name);
+  const isUsnLocked = Boolean(user.usn);
+  const isBranchLocked = Boolean(user.branch);
+  const inlineValidationError =
+    !isUsnLocked || !isBranchLocked
+      ? validateUsnAndBranch(usn.trim() || null, branch.trim() || null)
+      : null;
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -47,17 +55,22 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inlineValidationError) {
+      showToast(inlineValidationError, 'error');
+      return;
+    }
     setSaving(true);
     try {
-      const updated = await updateProfileApi({
-        name: name.trim(),
-        usn: usn.trim() ? usn.trim().toUpperCase() : null,
-        branch: branch.trim() || null,
+      const payload: UpdateProfileInput = {
         semester: semester ? Number(semester) : null,
         gradYear: gradYear ? Number(gradYear) : null,
         emailReminders: emailNotify,
         clashWarnings: clashAlerts,
-      });
+      };
+      if (!isUsnLocked && usn.trim()) payload.usn = usn.trim().toUpperCase();
+      if (!isBranchLocked && branch.trim()) payload.branch = branch.trim().toUpperCase();
+
+      const updated = await updateProfileApi(payload);
       setUserState(updated);
       showToast('Profile & preferences saved', 'success');
       onClose();
@@ -170,16 +183,19 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
 
           {tab === 'profile' ? (
             <form id="profile-settings-form" onSubmit={handleSaveProfile} className="space-y-4">
+              <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
+                <Lock size={13} className="text-[var(--accent)] shrink-0" />
+                <span>Name, USN &amp; branch are locked once set. Contact your proctor to correct these.</span>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="block font-bold mb-1 text-[var(--text-secondary)]">Full Name</label>
                   <input
                     type="text"
-                    required
-                    minLength={2}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full campus-input rounded-xl p-2.5"
+                    disabled={isNameLocked}
+                    value={user.name ?? ''}
+                    className="w-full campus-input rounded-xl p-2.5 disabled:opacity-65 disabled:cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -187,21 +203,41 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                   <input
                     type="text"
                     placeholder="1BM22CS142"
+                    disabled={isUsnLocked}
                     value={usn}
                     onChange={(e) => setUsn(e.target.value.toUpperCase())}
-                    className="w-full campus-input rounded-xl p-2.5 uppercase"
+                    className="w-full campus-input rounded-xl p-2.5 uppercase disabled:opacity-65 disabled:cursor-not-allowed"
                   />
                 </div>
                 <div>
                   <label className="block font-bold mb-1 text-[var(--text-secondary)]">Branch</label>
-                  <input
-                    type="text"
-                    placeholder="CSE"
-                    value={branch}
-                    onChange={(e) => setBranch(e.target.value)}
-                    className="w-full campus-input rounded-xl p-2.5"
-                  />
+                  {isBranchLocked ? (
+                    <input
+                      type="text"
+                      disabled
+                      value={branch}
+                      className="w-full campus-input rounded-xl p-2.5 disabled:opacity-65 disabled:cursor-not-allowed"
+                    />
+                  ) : (
+                    <select
+                      value={branch}
+                      onChange={(e) => setBranch(e.target.value)}
+                      className="w-full campus-input rounded-xl p-2.5"
+                    >
+                      <option value="">Select branch…</option>
+                      {ALLOWED_BRANCHES.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
+                {inlineValidationError && (
+                  <div className="col-span-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    {inlineValidationError}
+                  </div>
+                )}
                 <div>
                   <label className="block font-bold mb-1 text-[var(--text-secondary)]">Semester (1–8)</label>
                   <input

@@ -91,6 +91,7 @@ r.patch("/proctor/activities/:id/status", requireAuth, proctorOnly, proctor.deci
 r.get("/proctor/stalls/pending", requireAuth, proctorOnly, proctor.pendingStalls);
 r.patch("/proctor/stalls/:id/decision", requireAuth, proctorOnly, proctor.decideStall);
 r.get("/proctor/students", requireAuth, proctorOnly, proctor.listStudents);
+r.patch("/proctor/students/:userId", requireAuth, proctorOnly, proctor.updateStudentProfile);
 r.get("/proctor/coordinators", requireAuth, proctorOnly, proctor.listCoordinators);
 r.patch("/proctor/coordinators/:userId", requireAuth, proctorOnly, proctor.assignCoordinator);
 r.get("/proctor/audit-logs", requireAuth, proctorOnly, proctor.listAuditLogs);

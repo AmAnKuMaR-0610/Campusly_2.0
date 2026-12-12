@@ -4,6 +4,7 @@ import { prisma } from "../config/db";
 import { HttpError } from "../utils/httpError";
 import { serializeEvent } from "../services/eventService";
 import { toDateOnly } from "../utils/time";
+import { validateUsnBranchMatch } from "../utils/profileValidation";
 
 const pageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -435,6 +436,97 @@ export const assignCoordinator: RequestHandler = async (req, res) => {
   });
 
   res.json({ user: updated });
+};
+
+export const updateStudentProfile: RequestHandler = async (req, res) => {
+  const body = z
+    .object({
+      name: z.string().trim().min(2).max(80),
+      usn: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .max(20)
+        .nullable()
+        .transform((v) => (v && v.length > 0 ? v : null)),
+      branch: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .max(30)
+        .nullable()
+        .transform((v) => (v && v.length > 0 ? v : null)),
+      semester: z.number().int().min(1).max(8).nullable(),
+      gradYear: z.number().int().min(2020).max(2040).nullable(),
+    })
+    .partial()
+    .parse(req.body);
+
+  const target = await prisma.user.findUnique({ where: { id: req.params.userId as string } });
+  if (!target) throw new HttpError(404, "Student not found");
+  if (target.role === "PROCTOR") throw new HttpError(400, "Cannot modify a proctor profile here");
+
+  const effectiveUsn = body.usn !== undefined ? body.usn : target.usn;
+  const effectiveBranch = body.branch !== undefined ? body.branch : target.branch;
+  const validationErr = validateUsnBranchMatch(effectiveUsn, effectiveBranch);
+  if (validationErr) throw new HttpError(400, validationErr);
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.user.update({
+        where: { id: target.id },
+        data: body,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          usn: true,
+          branch: true,
+          semester: true,
+          gradYear: true,
+          role: true,
+          coordinatorClubId: true,
+          coordinatorOf: { select: { id: true, name: true, code: true } },
+          activities: { where: { status: "verified" }, select: { points: true } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: req.user!.id,
+          action: "STUDENT_PROFILE_CORRECTED",
+          targetType: "USER",
+          targetId: target.id,
+          reason: "Proctor updated student identity/academic record",
+          metadata: {
+            previous: { name: target.name, usn: target.usn, branch: target.branch },
+            updated: { name: u.name, usn: u.usn, branch: u.branch },
+          },
+        },
+      });
+
+      return u;
+    });
+
+    res.json({
+      student: {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        usn: updated.usn,
+        branch: updated.branch,
+        semester: updated.semester,
+        gradYear: updated.gradYear,
+        role: updated.role,
+        coordinatorClubId: updated.coordinatorClubId,
+        coordinatorClub: updated.coordinatorOf,
+        activityPoints: updated.activities.reduce((sum, a) => sum + a.points, 0),
+      },
+    });
+  } catch (e: any) {
+    if (e?.code === "P2002") throw new HttpError(409, "That USN is already taken by another student");
+    throw e;
+  }
 };
 
 export const listAuditLogs: RequestHandler = async (req, res) => {

@@ -1,14 +1,68 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, Search } from 'lucide-react';
-import { fetchProctorStudents, getErrorMessage } from '../services/api';
+import { GraduationCap, Search, Pencil, X } from 'lucide-react';
+import { fetchProctorStudents, getErrorMessage, updateProctorStudentApi } from '../services/api';
 import type { ProctorStudent } from '../types';
+import { ALLOWED_BRANCHES, validateUsnAndBranch } from '../utils/profileValidation';
+import { useToast } from '../context/ToastContext';
 
 export default function ProctorStudentsPage() {
+  const { showToast } = useToast();
   const [students, setStudents] = useState<ProctorStudent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [editing, setEditing] = useState<ProctorStudent | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    usn: '',
+    branch: 'CSE',
+    semester: '',
+    gradYear: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  const openEdit = (st: ProctorStudent) => {
+    setEditing(st);
+    setEditForm({
+      name: st.name,
+      usn: st.usn ?? '',
+      branch: st.branch ?? 'CSE',
+      semester: st.semester ? String(st.semester) : '',
+      gradYear: st.gradYear ? String(st.gradYear) : '',
+    });
+  };
+
+  const editValidationErr = editing
+    ? validateUsnAndBranch(editForm.usn.trim() || null, editForm.branch.trim() || null)
+    : null;
+
+  const handleSaveStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    if (editValidationErr) {
+      showToast(editValidationErr, 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await updateProctorStudentApi(editing.id, {
+        name: editForm.name.trim(),
+        usn: editForm.usn.trim() ? editForm.usn.trim().toUpperCase() : null,
+        branch: editForm.branch.trim() ? editForm.branch.trim().toUpperCase() : null,
+        semester: editForm.semester ? Number(editForm.semester) : null,
+        gradYear: editForm.gradYear ? Number(editForm.gradYear) : null,
+      });
+      setStudents((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      showToast(`Updated ${updated.name}'s profile`, 'success');
+      setEditing(null);
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -146,6 +200,14 @@ export default function ProctorStudentsPage() {
                     <div className="text-right font-mono text-xs font-bold text-[var(--text-primary)]">
                       {st.activityPoints} <span className="text-[var(--text-secondary)] font-normal">/ 100</span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(st)}
+                      title="Edit student details"
+                      className="px-2.5 py-1 rounded-full campus-btn-secondary text-[11px] font-mono font-semibold flex items-center gap-1 shrink-0"
+                    >
+                      <Pencil size={11} /> Edit
+                    </button>
                   </div>
                 </div>
               );
@@ -153,6 +215,113 @@ export default function ProctorStudentsPage() {
           </div>
         )}
       </div>
+
+      {editing && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setEditing(null)}
+        >
+          <div
+            className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-bold text-base">Correct Student Profile</h2>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="p-1.5 rounded-full campus-btn-secondary"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveStudent} className="space-y-3 text-xs font-mono">
+              <div>
+                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Full Name *</label>
+                <input
+                  required
+                  minLength={2}
+                  value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                  className="w-full campus-input rounded-xl p-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">USN</label>
+                  <input
+                    value={editForm.usn}
+                    onChange={(e) => setEditForm({ ...editForm, usn: e.target.value.toUpperCase() })}
+                    placeholder="1BM22CS142"
+                    className="w-full campus-input rounded-xl p-2.5 uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Branch</label>
+                  <select
+                    value={editForm.branch}
+                    onChange={(e) => setEditForm({ ...editForm, branch: e.target.value })}
+                    className="w-full campus-input rounded-xl p-2.5"
+                  >
+                    {ALLOWED_BRANCHES.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Semester</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={editForm.semester}
+                    onChange={(e) => setEditForm({ ...editForm, semester: e.target.value })}
+                    className="w-full campus-input rounded-xl p-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Grad Year</label>
+                  <input
+                    type="number"
+                    min={2020}
+                    max={2040}
+                    value={editForm.gradYear}
+                    onChange={(e) => setEditForm({ ...editForm, gradYear: e.target.value })}
+                    className="w-full campus-input rounded-xl p-2.5"
+                  />
+                </div>
+              </div>
+
+              {editValidationErr && (
+                <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                  {editValidationErr}
+                </p>
+              )}
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="px-4 py-2 rounded-full campus-btn-secondary font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-full bg-[var(--accent)] text-white font-bold disabled:opacity-50"
+                >
+                  {saving ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

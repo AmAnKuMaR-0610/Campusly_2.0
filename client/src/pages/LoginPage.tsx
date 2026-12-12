@@ -4,6 +4,7 @@ import { ArrowRight, ShieldCheck, KeyRound, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../services/api';
+import { ALLOWED_BRANCHES, validateUsnAndBranch } from '../utils/profileValidation';
 
 export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -48,6 +49,8 @@ export default function LoginPage() {
     }
   };
 
+  const usnBranchError = mode === 'register' ? validateUsnAndBranch(usn || null, branch || null) : null;
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -57,6 +60,11 @@ export default function LoginPage() {
     }
     if (password.length < 8) {
       setError('Password must be at least 8 characters');
+      return;
+    }
+    const validationErr = validateUsnAndBranch(usn || null, branch || null);
+    if (validationErr) {
+      setError(validationErr);
       return;
     }
     setSubmitting(true);
@@ -279,7 +287,9 @@ export default function LoginPage() {
                     placeholder="1BM23CS099"
                     value={usn}
                     onChange={(e) => setUsn(e.target.value.toUpperCase())}
-                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400 uppercase"
+                    className={`w-full text-xs font-mono border-[1.5px] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400 uppercase ${
+                      usnBranchError ? 'border-red-500' : 'border-[#2b2622]'
+                    }`}
                   />
                 </div>
                 <div>
@@ -289,16 +299,18 @@ export default function LoginPage() {
                     onChange={(e) => setBranch(e.target.value)}
                     className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400"
                   >
-                    <option value="CSE">CSE</option>
-                    <option value="ISE">ISE</option>
-                    <option value="ECE">ECE</option>
-                    <option value="EEE">EEE</option>
-                    <option value="MECH">MECH</option>
-                    <option value="AERO">AERO</option>
-                    <option value="CIVIL">CIVIL</option>
-                    <option value="AIML">AI &amp; ML</option>
+                    {ALLOWED_BRANCHES.map((b) => (
+                      <option key={b} value={b}>
+                        {b === 'AIML' ? 'AI & ML (AIML)' : b}
+                      </option>
+                    ))}
                   </select>
                 </div>
+                {usnBranchError && (
+                  <div className="col-span-2 text-[11px] font-mono text-red-700 font-bold">
+                    {usnBranchError}
+                  </div>
+                )}
                 <div>
                   <label className="block text-[11px] font-mono font-bold mb-1">Semester</label>
                   <input
