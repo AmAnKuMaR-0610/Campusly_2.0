@@ -184,17 +184,17 @@ export default function ProctorPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-[#FFFDF5] dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] p-5 shadow-[3px_3px_0px_#2b2622] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="campus-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="p-1.5 rounded-[4px] bg-indigo-600 text-white">
+            <span className="p-1.5 rounded-lg bg-indigo-600 text-white">
               <ShieldCheck size={16} />
             </span>
-            <h1 className="text-xl sm:text-2xl font-black text-ink dark:text-white">
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
               Proctor Approvals Desk
             </h1>
           </div>
-          <p className="text-xs font-mono text-zinc-500">
+          <p className="text-xs font-mono text-[var(--text-secondary)]">
             Review pending club events, adjust final AICTE activity points, approve fest stalls, and inspect the audit trail.
           </p>
         </div>
@@ -207,8 +207,8 @@ export default function ProctorPage() {
               setTab('events');
               setPage(1);
             }}
-            className={`px-3.5 py-2 rounded-[6px] border-[1.5px] border-ink ${
-              tab === 'events' ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-zinc-100'
+            className={`px-4 py-2 rounded-full ${
+              tab === 'events' ? 'campus-chip-active shadow-sm' : 'campus-chip'
             }`}
           >
             Pending Events
@@ -220,8 +220,8 @@ export default function ProctorPage() {
               setTab('stalls');
               setPage(1);
             }}
-            className={`px-3.5 py-2 rounded-[6px] border-[1.5px] border-ink flex items-center gap-1.5 ${
-              tab === 'stalls' ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-zinc-100'
+            className={`px-4 py-2 rounded-full flex items-center gap-1.5 ${
+              tab === 'stalls' ? 'campus-chip-active shadow-sm' : 'campus-chip'
             }`}
           >
             <Store size={13} /> Pending Stalls
@@ -233,8 +233,8 @@ export default function ProctorPage() {
               setTab('audit');
               setPage(1);
             }}
-            className={`px-3.5 py-2 rounded-[6px] border-[1.5px] border-ink flex items-center gap-1.5 ${
-              tab === 'audit' ? 'bg-ink text-white' : 'bg-white text-ink hover:bg-zinc-100'
+            className={`px-4 py-2 rounded-full flex items-center gap-1.5 ${
+              tab === 'audit' ? 'campus-chip-active shadow-sm' : 'campus-chip'
             }`}
           >
             <History size={13} /> Audit Log
@@ -245,13 +245,13 @@ export default function ProctorPage() {
       {loading && (
         <div className="space-y-3">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-32 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse" />
+            <div key={n} className="h-32 campus-card animate-pulse" />
           ))}
         </div>
       )}
 
       {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300 font-bold flex justify-between">
           <span>Error loading queue: {error}</span>
           <button onClick={() => loadTab(tab, page)} className="underline">
             Retry
@@ -263,7 +263,7 @@ export default function ProctorPage() {
       {!loading && !error && tab === 'events' && (
         <div className="space-y-4">
           {events.length === 0 ? (
-            <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
+            <div className="campus-card p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
               No pending club events awaiting approval!
             </div>
           ) : (
@@ -275,18 +275,18 @@ export default function ProctorPage() {
               return (
                 <div
                   key={ev.id}
-                  className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5 flex flex-col lg:flex-row gap-5 justify-between"
+                  className="campus-card p-5 flex flex-col lg:flex-row gap-5 justify-between"
                 >
                   <div className="flex flex-col sm:flex-row gap-4 flex-1 min-w-0">
                     {posterSrc ? (
                       <img
                         src={posterSrc}
                         alt={ev.title}
-                        className="w-full sm:w-36 h-36 object-cover rounded-[4px] border-[1.5px] border-ink shrink-0"
+                        className="w-full sm:w-36 h-36 object-cover rounded-xl border border-[var(--border)] shrink-0"
                       />
                     ) : (
                       <div
-                        className={`w-full sm:w-36 h-36 rounded-[4px] border-[1.5px] border-ink bg-gradient-to-br ${ev.posterBg} text-white font-mono flex flex-col items-center justify-center shrink-0 p-2 text-center`}
+                        className={`w-full sm:w-36 h-36 rounded-xl border border-[var(--border)] bg-gradient-to-br ${ev.posterBg} text-white font-mono flex flex-col items-center justify-center shrink-0 p-2 text-center`}
                       >
                         <span className="text-[10px] font-bold uppercase opacity-80">{ev.category}</span>
                         <span className="text-xl font-black mt-1">
@@ -297,25 +297,25 @@ export default function ProctorPage() {
 
                     <div className="space-y-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                        <span className="px-2 py-0.5 rounded-[4px] bg-indigo-50 text-indigo-900 border border-indigo-300 font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 font-bold">
                           {ev.club}
                         </span>
-                        <span className="px-2 py-0.5 rounded-[4px] bg-amber-100 text-amber-900 border border-amber-400 font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-bold">
                           Proposed: +{ev.proposedPoints ?? ev.points} pts
                         </span>
                         {ev.organizer && (
-                          <span className="text-zinc-500">
+                          <span className="text-[var(--text-secondary)]">
                             Submitted by {ev.organizer.name} ({ev.organizer.email})
                           </span>
                         )}
                       </div>
 
-                      <h3 className="text-lg font-black text-ink dark:text-zinc-100">{ev.title}</h3>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">{ev.title}</h3>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                         {ev.fullDesc}
                       </p>
 
-                      <div className="flex flex-wrap gap-3 text-xs font-mono text-zinc-500">
+                      <div className="flex flex-wrap gap-3 text-xs font-mono text-[var(--text-secondary)]">
                         <span className="flex items-center gap-1">
                           <Calendar size={12} /> {ev.date}
                         </span>
@@ -332,20 +332,20 @@ export default function ProctorPage() {
                   </div>
 
                   {/* Points Adjustment + Approve/Reject Controls */}
-                  <div className="flex flex-col justify-between items-start lg:items-end gap-3 shrink-0 border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-700 pt-4 lg:pt-0 lg:pl-5">
+                  <div className="flex flex-col justify-between items-start lg:items-end gap-3 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-4 lg:pt-0 lg:pl-5">
                     <div className="space-y-1">
-                      <span className="text-[10px] font-mono font-bold uppercase text-zinc-500 block">
+                      <span className="text-[10px] font-mono font-bold uppercase text-[var(--text-secondary)] block">
                         Final Approved Points
                       </span>
                       <div
-                        className={`inline-flex items-center rounded-[6px] border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] overflow-hidden ${
-                          modified ? 'bg-amber-50' : 'bg-[#FFFDF5]'
+                        className={`inline-flex items-center rounded-xl border border-[var(--border)] overflow-hidden ${
+                          modified ? 'bg-amber-500/15' : 'bg-[var(--surface-secondary)]'
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => setEventPoints(ev.id, pts - 1)}
-                          className="px-2.5 py-1.5 hover:bg-zinc-200 border-r border-ink/25 text-ink"
+                          className="px-2.5 py-1.5 hover:bg-[var(--surface)] border-r border-[var(--border)] text-[var(--text-primary)]"
                         >
                           <Minus size={12} />
                         </button>
@@ -355,18 +355,18 @@ export default function ProctorPage() {
                           max={50}
                           value={pts}
                           onChange={(e) => setEventPoints(ev.id, Number(e.target.value))}
-                          className="w-12 text-center font-mono text-xs font-black bg-transparent py-1 text-ink focus:outline-none"
+                          className="w-12 text-center font-mono text-xs font-black bg-transparent py-1 text-[var(--text-primary)] focus:outline-none"
                         />
                         <button
                           type="button"
                           onClick={() => setEventPoints(ev.id, pts + 1)}
-                          className="px-2.5 py-1.5 hover:bg-zinc-200 border-l border-ink/25 text-ink"
+                          className="px-2.5 py-1.5 hover:bg-[var(--surface)] border-l border-[var(--border)] text-[var(--text-primary)]"
                         >
                           <Plus size={12} />
                         </button>
                       </div>
                       {modified && (
-                        <span className="block text-[10px] font-mono text-amber-800 font-bold">
+                        <span className="block text-[10px] font-mono text-amber-700 dark:text-amber-300 font-bold">
                           Edited from {ev.proposedPoints ?? ev.points} pts
                         </span>
                       )}
@@ -380,7 +380,7 @@ export default function ProctorPage() {
                           setRejectReason('');
                           setRejectModal({ type: 'event', id: ev.id, title: ev.title });
                         }}
-                        className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border-[1.5px] border-rose-600 rounded-[6px] font-mono text-xs font-bold flex items-center gap-1"
+                        className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/40 rounded-full font-mono text-xs font-bold flex items-center gap-1"
                       >
                         <X size={13} /> Reject
                       </button>
@@ -388,7 +388,7 @@ export default function ProctorPage() {
                         type="button"
                         disabled={busyId === ev.id}
                         onClick={() => handleApproveEvent(ev)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] font-mono text-xs font-bold flex items-center gap-1"
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full font-mono text-xs font-bold flex items-center gap-1"
                       >
                         <Check size={13} /> {busyId === ev.id ? 'Saving…' : 'Approve'}
                       </button>
@@ -405,7 +405,7 @@ export default function ProctorPage() {
       {!loading && !error && tab === 'stalls' && (
         <div className="space-y-4">
           {stalls.length === 0 ? (
-            <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
+            <div className="campus-card p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
               No pending stall applications!
             </div>
           ) : (
@@ -414,28 +414,28 @@ export default function ProctorPage() {
               return (
                 <div
                   key={s.id}
-                  className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="campus-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-start gap-4">
                     {imgSrc && (
                       <img
                         src={imgSrc}
                         alt={s.name}
-                        className="w-20 h-20 object-cover rounded-[4px] border border-ink shrink-0"
+                        className="w-20 h-20 object-cover rounded-xl border border-[var(--border)] shrink-0"
                       />
                     )}
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                        <span className="px-2 py-0.5 rounded bg-[#FEF5E7] text-[#92400E] border border-ink font-bold uppercase">
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 font-bold uppercase">
                           {s.category}
                         </span>
-                        <span className="font-bold text-zinc-600">
+                        <span className="font-bold text-[var(--text-secondary)]">
                           {s.zone} • {s.exactSpot}
                         </span>
                       </div>
-                      <h3 className="font-black text-base text-ink dark:text-zinc-100">{s.name}</h3>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-300">{s.description}</p>
-                      <p className="text-[11px] font-mono text-zinc-500">
+                      <h3 className="font-display font-bold text-base text-[var(--text-primary)]">{s.name}</h3>
+                      <p className="text-xs text-[var(--text-secondary)]">{s.description}</p>
+                      <p className="text-[11px] font-mono text-[var(--text-secondary)]">
                         Applicant: {s.ownerName} ({s.ownerEmail}) • {s.priceRange} • {s.timings}
                       </p>
                     </div>
@@ -449,7 +449,7 @@ export default function ProctorPage() {
                         setRejectReason('');
                         setRejectModal({ type: 'stall', id: s.id, title: s.name });
                       }}
-                      className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border-[1.5px] border-rose-600 rounded-[6px] font-mono text-xs font-bold flex items-center gap-1"
+                      className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/40 rounded-full font-mono text-xs font-bold flex items-center gap-1"
                     >
                       <X size={13} /> Reject
                     </button>
@@ -457,7 +457,7 @@ export default function ProctorPage() {
                       type="button"
                       disabled={busyId === s.id}
                       onClick={() => handleApproveStall(s)}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] font-mono text-xs font-bold flex items-center gap-1"
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full font-mono text-xs font-bold flex items-center gap-1"
                     >
                       <Check size={13} /> Approve
                     </button>
@@ -471,35 +471,35 @@ export default function ProctorPage() {
 
       {/* Audit Log Tab */}
       {!loading && !error && tab === 'audit' && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] overflow-hidden">
+        <div className="campus-card overflow-hidden">
           {logs.length === 0 ? (
-            <div className="p-8 text-center text-xs font-mono text-zinc-500">No audit entries yet.</div>
+            <div className="p-8 text-center text-xs font-mono text-[var(--text-secondary)]">No audit entries yet.</div>
           ) : (
-            <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <div className="divide-y divide-[var(--border)]">
               {logs.map((log) => (
                 <div key={log.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 font-mono">
-                      <span className="px-2 py-0.5 rounded bg-ink text-white font-bold text-[10px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--border)] font-bold text-[10px]">
                         {log.action}
                       </span>
-                      <span className="font-bold text-ink dark:text-zinc-100">
+                      <span className="font-bold text-[var(--text-primary)]">
                         {log.actor.name}
                       </span>
-                      <span className="text-zinc-500">({log.targetType})</span>
+                      <span className="text-[var(--text-secondary)]">({log.targetType})</span>
                       {log.oldPoints !== null && log.newPoints !== null && (
-                        <span className="text-indigo-700 dark:text-indigo-300 font-bold">
+                        <span className="text-indigo-600 dark:text-indigo-300 font-bold">
                           Points: {log.oldPoints} → {log.newPoints}
                         </span>
                       )}
                     </div>
                     {log.reason && (
-                      <p className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400 mt-1">
+                      <p className="text-[11px] font-mono text-[var(--text-secondary)] mt-1">
                         Reason: {log.reason}
                       </p>
                     )}
                   </div>
-                  <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+                  <span className="text-[11px] font-mono text-[var(--text-secondary)] shrink-0">
                     {new Date(log.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
                   </span>
                 </div>
@@ -515,18 +515,18 @@ export default function ProctorPage() {
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-3 py-1.5 border-[1.5px] border-ink rounded-[6px] bg-white font-bold disabled:opacity-40 flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-full campus-btn-secondary font-bold disabled:opacity-40 flex items-center gap-1"
           >
             <ChevronLeft size={14} /> Prev
           </button>
-          <span className="font-bold">
+          <span className="font-bold text-[var(--text-primary)]">
             Page {page} of {totalPages}
           </span>
           <button
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-3 py-1.5 border-[1.5px] border-ink rounded-[6px] bg-white font-bold disabled:opacity-40 flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-full campus-btn-secondary font-bold disabled:opacity-40 flex items-center gap-1"
           >
             Next <ChevronRight size={14} />
           </button>
@@ -536,11 +536,11 @@ export default function ProctorPage() {
       {/* Required Rejection Reason Modal */}
       {rejectModal && (
         <div
-          className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setRejectModal(null)}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-md p-5 space-y-4"
+            className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider">
@@ -548,7 +548,7 @@ export default function ProctorPage() {
             </h3>
             <form onSubmit={handleConfirmReject} className="space-y-3 text-xs font-mono">
               <div>
-                <label className="block font-bold mb-1">Rejection Reason *</label>
+                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Rejection Reason *</label>
                 <textarea
                   required
                   minLength={3}
@@ -556,21 +556,21 @@ export default function ProctorPage() {
                   placeholder="Explain clearly why this submission cannot be approved…"
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                  className="w-full campus-input rounded-xl p-2.5"
                 />
               </div>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setRejectModal(null)}
-                  className="px-4 py-2 border-[1.5px] border-ink rounded-[6px] bg-white font-bold"
+                  className="px-4 py-2 rounded-full campus-btn-secondary font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === rejectModal.id}
-                  className="px-4 py-2 bg-rose-600 text-white border-[1.5px] border-ink rounded-[6px] font-bold"
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full font-bold"
                 >
                   Confirm Rejection
                 </button>

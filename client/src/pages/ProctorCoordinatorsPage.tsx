@@ -83,23 +83,23 @@ export default function ProctorCoordinatorsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFDF5] dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] p-5 shadow-[3px_3px_0px_#2b2622] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="campus-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="p-1.5 rounded-[4px] bg-[#c2553a] text-white">
+            <span className="p-1.5 rounded-lg bg-[var(--accent)] text-white">
               <ShieldCheck size={16} />
             </span>
-            <h1 className="text-xl sm:text-2xl font-black text-ink dark:text-white">
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
               Manage Club Coordinators
             </h1>
           </div>
-          <p className="text-xs font-mono text-zinc-500">
+          <p className="text-xs font-mono text-[var(--text-secondary)]">
             Assign students to a specific club as Coordinators or revoke coordinator permissions.
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs font-mono text-zinc-600 bg-white dark:bg-zinc-800 px-3.5 py-2 border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622]">
-          <ShieldAlert size={14} className="text-amber-600" />
+        <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-secondary)] px-3.5 py-2 border border-[var(--border)] rounded-full">
+          <ShieldAlert size={14} className="text-amber-500 shrink-0" />
           <span>All role changes are logged in AuditLog</span>
         </div>
       </div>
@@ -111,10 +111,8 @@ export default function ProctorCoordinatorsPage() {
               key={r}
               type="button"
               onClick={() => setFilterRole(r)}
-              className={`px-3 py-1.5 rounded-[6px] border-[1.5px] ${
-                filterRole === r
-                  ? 'bg-ink text-white border-ink shadow-[2px_2px_0px_#2b2622]'
-                  : 'bg-white text-ink border-ink/30 hover:border-ink'
+              className={`px-3.5 py-1.5 rounded-full ${
+                filterRole === r ? 'campus-chip-active shadow-sm' : 'campus-chip'
               }`}
             >
               {r === 'ALL'
@@ -127,25 +125,25 @@ export default function ProctorCoordinatorsPage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search size={13} className="absolute left-3 top-2.5 text-zinc-400" />
+          <Search size={13} className="absolute left-3.5 top-2.5 text-[var(--text-secondary)]" />
           <input
             type="text"
             placeholder="Search name, USN, email…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full text-xs font-mono border-[1.5px] border-ink rounded-[6px] pl-8 pr-3 py-1.5 bg-white dark:bg-zinc-900 shadow-[1.5px_1.5px_0px_#2b2622]"
+            className="w-full text-xs font-mono campus-input rounded-full pl-9 pr-3 py-2"
           />
         </div>
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-xs font-mono text-zinc-500">Loading roster…</div>
+        <div className="p-8 text-center text-xs font-mono text-[var(--text-secondary)]">Loading roster…</div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5">
           {filtered.map((item) => {
@@ -153,34 +151,34 @@ export default function ProctorCoordinatorsPage() {
             return (
               <div
                 key={item.id}
-                className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] p-4 sm:p-5 shadow-[3px_3px_0px_#2b2622] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="campus-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-black text-sm text-ink dark:text-white">{item.name}</h3>
+                    <h3 className="font-display font-bold text-sm text-[var(--text-primary)]">{item.name}</h3>
                     {item.branch && (
-                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border bg-zinc-100 dark:bg-zinc-800">
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--text-primary)]">
                         {item.branch}
                         {item.semester ? ` • Sem ${item.semester}` : ''}
                       </span>
                     )}
                     <span
-                      className={`text-[10px] font-mono font-black px-2 py-0.5 rounded-[4px] border ${
+                      className={`text-[10px] font-mono font-black px-2.5 py-0.5 rounded-full border ${
                         isCoord
-                          ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
-                          : 'bg-zinc-100 text-zinc-600 border-zinc-300'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                          : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border)]'
                       }`}
                     >
                       {item.role}
                     </span>
                   </div>
 
-                  <div className="text-xs font-mono text-zinc-500">
+                  <div className="text-xs font-mono text-[var(--text-secondary)]">
                     {item.usn ?? 'No USN'} • {item.email}
                   </div>
 
                   {item.coordinatorOf && (
-                    <div className="text-[11px] font-mono font-bold text-indigo-700 dark:text-indigo-300">
+                    <div className="text-[11px] font-mono font-bold text-indigo-600 dark:text-indigo-300">
                       ↳ Assigned Club: {item.coordinatorOf.name} ({item.coordinatorOf.code})
                     </div>
                   )}
@@ -192,7 +190,7 @@ export default function ProctorCoordinatorsPage() {
                     onChange={(e) =>
                       setSelectedClub((prev) => ({ ...prev, [item.id]: e.target.value }))
                     }
-                    className="text-xs font-mono border-[1.5px] border-ink rounded-[6px] px-2.5 py-2 bg-canvas dark:bg-zinc-800"
+                    className="text-xs font-mono campus-input rounded-xl px-3 py-2"
                   >
                     {clubs.map((cl) => (
                       <option key={cl.id} value={cl.id}>
@@ -205,7 +203,7 @@ export default function ProctorCoordinatorsPage() {
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => handleAssign(item)}
-                    className="px-3.5 py-2 text-xs font-mono font-bold rounded-[6px] border-[1.5px] border-ink bg-[#c2553a] hover:bg-[#a83f26] text-white shadow-[2px_2px_0px_#2b2622] disabled:opacity-60"
+                    className="px-4 py-2 text-xs font-mono font-bold rounded-full bg-[var(--accent)] hover:opacity-95 text-white disabled:opacity-60"
                   >
                     {isCoord ? 'Update Club' : 'Assign Coordinator'}
                   </button>
@@ -215,7 +213,7 @@ export default function ProctorCoordinatorsPage() {
                       type="button"
                       disabled={busyId === item.id}
                       onClick={() => handleRevoke(item)}
-                      className="px-3.5 py-2 text-xs font-mono font-bold rounded-[6px] border-[1.5px] border-rose-600 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-60"
+                      className="px-3.5 py-2 text-xs font-mono font-bold rounded-full border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 disabled:opacity-60"
                     >
                       Revoke
                     </button>

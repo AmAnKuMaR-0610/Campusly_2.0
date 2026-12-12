@@ -117,14 +117,14 @@ export default function CoordinatorPage() {
   const statusBadge = (status: EventStatus) => {
     switch (status) {
       case 'APPROVED':
-        return 'bg-emerald-100 text-emerald-900 border-emerald-500';
+        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40';
       case 'PENDING':
-        return 'bg-amber-100 text-amber-900 border-amber-500';
+        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40';
       case 'REJECTED':
-        return 'bg-rose-100 text-rose-900 border-rose-500';
+        return 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40';
       case 'DRAFT':
       default:
-        return 'bg-zinc-100 text-zinc-700 border-zinc-400';
+        return 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border-[var(--border)]';
     }
   };
 
@@ -190,10 +190,8 @@ export default function CoordinatorPage() {
             key={st}
             type="button"
             onClick={() => setStatusFilter(st)}
-            className={`px-3.5 py-1.5 rounded-full border-[1.5px] border-ink shrink-0 ${
-              statusFilter === st
-                ? 'bg-ink text-white shadow-[2px_2px_0px_#2b2622]'
-                : 'bg-white text-ink hover:bg-zinc-100'
+            className={`px-3.5 py-1.5 rounded-full shrink-0 ${
+              statusFilter === st ? 'campus-chip-active shadow-sm' : 'campus-chip'
             }`}
           >
             {st} (
@@ -205,13 +203,13 @@ export default function CoordinatorPage() {
       {loading && (
         <div className="space-y-3">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-28 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse" />
+            <div key={n} className="h-28 campus-card animate-pulse" />
           ))}
         </div>
       )}
 
       {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-600 dark:text-rose-300 font-bold flex justify-between">
           <span>Could not load your club events: {error}</span>
           <button onClick={loadData} className="underline">
             Retry
@@ -220,7 +218,7 @@ export default function CoordinatorPage() {
       )}
 
       {!loading && !error && filtered.length === 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
+        <div className="campus-card p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
           No events found in this status. Click &ldquo;Create Event&rdquo; to draft a new campus session.
         </div>
       )}
@@ -231,18 +229,18 @@ export default function CoordinatorPage() {
           return (
             <div
               key={evt.id}
-              className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              className="campus-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-4 min-w-0">
                 {posterSrc ? (
                   <img
                     src={posterSrc}
                     alt={evt.title}
-                    className="w-20 h-20 object-cover rounded-[4px] border border-ink shrink-0"
+                    className="w-20 h-20 object-cover rounded-xl border border-[var(--border)] shrink-0"
                   />
                 ) : (
                   <div
-                    className={`w-20 h-20 rounded-[4px] border border-ink bg-gradient-to-br ${evt.posterBg} text-white font-mono text-center flex flex-col items-center justify-center shrink-0`}
+                    className={`w-20 h-20 rounded-xl border border-[var(--border)] bg-gradient-to-br ${evt.posterBg} text-white font-mono text-center flex flex-col items-center justify-center shrink-0`}
                   >
                     <span className="text-[10px] font-bold">{evt.displayDate.month}</span>
                     <span className="text-lg font-black">{evt.displayDate.day}</span>
@@ -252,25 +250,27 @@ export default function CoordinatorPage() {
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-[4px] border ${statusBadge(
+                      className={`text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${statusBadge(
                         evt.status
                       )}`}
                     >
                       {evt.status}
                     </span>
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-[4px] bg-canvas dark:bg-zinc-800 border border-zinc-300">
+                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]">
                       {evt.category}
                     </span>
                     {evt.completed && (
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-[4px] bg-emerald-600 text-white flex items-center gap-1">
+                      <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white flex items-center gap-1">
                         <CheckCircle2 size={10} /> Points Awarded
                       </span>
                     )}
                   </div>
 
-                  <h3 className="font-bold text-base text-ink dark:text-zinc-100">{evt.title}</h3>
+                  <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+                    {evt.title}
+                  </h3>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[var(--text-secondary)]">
                     <span className="flex items-center gap-1">
                       <Calendar size={12} /> {evt.date}
                     </span>
@@ -280,7 +280,7 @@ export default function CoordinatorPage() {
                     <span className="flex items-center gap-1">
                       <MapPin size={12} /> {evt.venue}
                     </span>
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
                       Proposed: {evt.proposedPoints ?? evt.points} pts
                       {evt.approvedPoints != null && evt.approvedPoints !== evt.proposedPoints
                         ? ` → Approved: ${evt.approvedPoints} pts`
@@ -289,7 +289,7 @@ export default function CoordinatorPage() {
                   </div>
 
                   {evt.status === 'REJECTED' && evt.rejectionReason && (
-                    <div className="p-2 bg-rose-50 border border-rose-300 rounded-[4px] text-[11px] font-mono text-rose-800">
+                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-[11px] font-mono text-rose-700 dark:text-rose-300">
                       <strong>Proctor feedback:</strong> {evt.rejectionReason}
                     </div>
                   )}
@@ -303,7 +303,7 @@ export default function CoordinatorPage() {
                     type="button"
                     disabled={submittingId === evt.id}
                     onClick={() => handleSubmitForApproval(evt)}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-mono text-xs font-bold rounded-[4px] border border-ink flex items-center gap-1 disabled:opacity-60"
+                    className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-mono text-xs font-bold rounded-full flex items-center gap-1 disabled:opacity-60"
                   >
                     <Send size={12} />
                     {submittingId === evt.id ? 'Submitting…' : 'Submit for Approval'}
@@ -313,7 +313,7 @@ export default function CoordinatorPage() {
                 <button
                   type="button"
                   onClick={() => setRosterEvent(evt)}
-                  className="px-3 py-1.5 bg-white dark:bg-zinc-800 border-[1.5px] border-ink rounded-[4px] font-mono text-xs font-bold flex items-center gap-1 hover:bg-zinc-50"
+                  className="px-3.5 py-1.5 campus-btn-secondary rounded-full font-mono text-xs font-bold flex items-center gap-1"
                 >
                   <Users size={12} /> Roster ({evt.registeredCount ?? evt.totalSeats - evt.seatsLeft}/
                   {evt.totalSeats})
@@ -325,7 +325,7 @@ export default function CoordinatorPage() {
                     setEditingEvent(evt);
                     setIsFormOpen(true);
                   }}
-                  className="px-3 py-1.5 bg-white dark:bg-zinc-800 border-[1.5px] border-ink rounded-[4px] font-mono text-xs font-bold flex items-center gap-1 hover:bg-zinc-50"
+                  className="px-3.5 py-1.5 campus-btn-secondary rounded-full font-mono text-xs font-bold flex items-center gap-1"
                 >
                   <Pencil size={12} /> Edit
                 </button>
@@ -333,7 +333,7 @@ export default function CoordinatorPage() {
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(evt)}
-                  className="px-2.5 py-1.5 bg-rose-50 border-[1.5px] border-rose-600 text-rose-700 rounded-[4px] font-mono text-xs font-bold flex items-center gap-1 hover:bg-rose-100"
+                  className="px-2.5 py-1.5 bg-rose-500/10 border border-rose-500/40 text-rose-600 dark:text-rose-400 rounded-full font-mono text-xs font-bold flex items-center gap-1 hover:bg-rose-500/20"
                 >
                   <Trash2 size={12} />
                 </button>

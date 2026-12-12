@@ -118,16 +118,16 @@ export default function ProctorActivitiesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFDF5] dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] p-5 shadow-[3px_3px_0px_#2b2622]">
+      <div className="campus-card p-5">
         <div className="flex items-center gap-2 mb-1">
-          <span className="p-1.5 rounded-[4px] bg-emerald-600 text-white">
+          <span className="p-1.5 rounded-lg bg-emerald-600 text-white">
             <FileCheck2 size={16} />
           </span>
-          <h1 className="text-xl sm:text-2xl font-black text-ink dark:text-white">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
             Student Activity Verification
           </h1>
         </div>
-        <p className="text-xs font-mono text-zinc-500">
+        <p className="text-xs font-mono text-[var(--text-secondary)]">
           Inspect uploaded proof certificates (signed private access), adjust awarded points, or reject with feedback.
         </p>
       </div>
@@ -135,19 +135,19 @@ export default function ProctorActivitiesPage() {
       {loading && (
         <div className="space-y-3">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-28 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse" />
+            <div key={n} className="h-28 campus-card animate-pulse" />
           ))}
         </div>
       )}
 
       {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300 font-bold">
           {error}
         </div>
       )}
 
       {!loading && !error && activities.length === 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
+        <div className="campus-card p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
           All student activity proofs have been verified!
         </div>
       )}
@@ -158,20 +158,20 @@ export default function ProctorActivitiesPage() {
           return (
             <div
               key={act.id}
-              className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              className="campus-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-900 border border-indigo-300 font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 font-bold">
                     {act.student.name} ({act.student.usn ?? act.student.email})
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-canvas dark:bg-zinc-800 border border-zinc-300">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)] border border-[var(--border)]">
                     {act.category}
                   </span>
-                  <span className="text-zinc-500">{act.date}</span>
+                  <span className="text-[var(--text-secondary)]">{act.date}</span>
                 </div>
-                <h3 className="font-bold text-base text-ink dark:text-zinc-100">{act.title}</h3>
-                <p className="text-xs font-mono text-zinc-500">
+                <h3 className="font-display font-bold text-base text-[var(--text-primary)]">{act.title}</h3>
+                <p className="text-xs font-mono text-[var(--text-secondary)]">
                   Role: {act.role ?? 'Participant'} • Claimed: +{act.points} pts
                 </p>
               </div>
@@ -182,20 +182,20 @@ export default function ProctorActivitiesPage() {
                     type="button"
                     disabled={loadingProofId === act.id}
                     onClick={() => handlePreviewProof(act)}
-                    className="px-3 py-2 border-[1.5px] border-ink rounded-[6px] bg-white dark:bg-zinc-800 font-mono text-xs font-bold flex items-center gap-1.5 hover:bg-zinc-50"
+                    className="px-3.5 py-2 rounded-full campus-btn-secondary font-mono text-xs font-bold flex items-center gap-1.5"
                   >
                     <Eye size={13} />
                     {loadingProofId === act.id ? 'Loading…' : 'Preview Proof'}
                   </button>
                 ) : (
-                  <span className="text-[11px] font-mono text-zinc-400 italic">No file attached</span>
+                  <span className="text-[11px] font-mono text-[var(--text-secondary)] italic">No file attached</span>
                 )}
 
-                <div className="inline-flex items-center rounded-[6px] border-[1.5px] border-ink bg-[#FFFDF5] overflow-hidden">
+                <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setActPoints(act.id, pts - 1)}
-                    className="px-2 py-1.5 hover:bg-zinc-200 border-r border-ink/25 text-ink"
+                    className="px-2.5 py-1.5 hover:bg-[var(--surface)] border-r border-[var(--border)] text-[var(--text-primary)]"
                   >
                     <Minus size={12} />
                   </button>
@@ -205,12 +205,12 @@ export default function ProctorActivitiesPage() {
                     max={50}
                     value={pts}
                     onChange={(e) => setActPoints(act.id, Number(e.target.value))}
-                    className="w-11 text-center font-mono text-xs font-black bg-transparent py-1 text-ink focus:outline-none"
+                    className="w-11 text-center font-mono text-xs font-black bg-transparent py-1 text-[var(--text-primary)] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setActPoints(act.id, pts + 1)}
-                    className="px-2 py-1.5 hover:bg-zinc-200 border-l border-ink/25 text-ink"
+                    className="px-2.5 py-1.5 hover:bg-[var(--surface)] border-l border-[var(--border)] text-[var(--text-primary)]"
                   >
                     <Plus size={12} />
                   </button>
@@ -223,7 +223,7 @@ export default function ProctorActivitiesPage() {
                     setRejectReason('');
                     setRejectTarget(act);
                   }}
-                  className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border-[1.5px] border-rose-600 rounded-[6px] font-mono text-xs font-bold flex items-center gap-1"
+                  className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/40 rounded-full font-mono text-xs font-bold flex items-center gap-1"
                 >
                   <X size={13} /> Reject
                 </button>
@@ -231,7 +231,7 @@ export default function ProctorActivitiesPage() {
                   type="button"
                   disabled={busyId === act.id}
                   onClick={() => handleVerify(act)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] font-mono text-xs font-bold flex items-center gap-1"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full font-mono text-xs font-bold flex items-center gap-1"
                 >
                   <Check size={13} /> Verify
                 </button>
@@ -247,18 +247,18 @@ export default function ProctorActivitiesPage() {
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-3 py-1.5 border-[1.5px] border-ink rounded-[6px] bg-white font-bold disabled:opacity-40 flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-full campus-btn-secondary font-bold disabled:opacity-40 flex items-center gap-1"
           >
             <ChevronLeft size={14} /> Prev
           </button>
-          <span className="font-bold">
+          <span className="font-bold text-[var(--text-primary)]">
             Page {page} of {totalPages}
           </span>
           <button
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-3 py-1.5 border-[1.5px] border-ink rounded-[6px] bg-white font-bold disabled:opacity-40 flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-full campus-btn-secondary font-bold disabled:opacity-40 flex items-center gap-1"
           >
             Next <ChevronRight size={14} />
           </button>
@@ -268,17 +268,17 @@ export default function ProctorActivitiesPage() {
       {/* Proof Preview Modal */}
       {proofPreview && (
         <div
-          className="fixed inset-0 z-50 bg-ink/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => {
             proofPreview.revoke?.();
             setProofPreview(null);
           }}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+            className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3 bg-canvas dark:bg-zinc-800 border-b-[1.5px] border-ink flex items-center justify-between">
+            <div className="px-5 py-3 bg-[var(--surface-secondary)] border-b border-[var(--border)] flex items-center justify-between">
               <span className="font-mono text-xs font-bold truncate">{proofPreview.title}</span>
               <button
                 type="button"
@@ -286,23 +286,23 @@ export default function ProctorActivitiesPage() {
                   proofPreview.revoke?.();
                   setProofPreview(null);
                 }}
-                className="p-1 border border-ink rounded-[4px] bg-white"
+                className="p-1.5 rounded-full campus-btn-secondary"
               >
                 <X size={13} />
               </button>
             </div>
-            <div className="p-4 flex-1 overflow-auto bg-zinc-100 dark:bg-zinc-950 flex items-center justify-center">
+            <div className="p-4 flex-1 overflow-auto bg-[var(--surface-secondary)] flex items-center justify-center">
               {proofPreview.mime === 'application/pdf' ? (
                 <iframe
                   src={proofPreview.url}
                   title={proofPreview.title}
-                  className="w-full h-[65vh] border border-zinc-300 rounded"
+                  className="w-full h-[65vh] border border-[var(--border)] rounded-xl bg-white"
                 />
               ) : (
                 <img
                   src={proofPreview.url}
                   alt={proofPreview.title}
-                  className="max-h-[65vh] w-auto object-contain rounded border border-zinc-300"
+                  className="max-h-[65vh] w-auto object-contain rounded-xl border border-[var(--border)]"
                 />
               )}
             </div>
@@ -313,11 +313,11 @@ export default function ProctorActivitiesPage() {
       {/* Reject Reason Modal */}
       {rejectTarget && (
         <div
-          className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setRejectTarget(null)}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-md p-5 space-y-4"
+            className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider">
@@ -331,20 +331,20 @@ export default function ProctorActivitiesPage() {
                 placeholder="Reason (e.g., certificate blurry or missing student USN)…"
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
-                className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                className="w-full campus-input rounded-xl p-2.5"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setRejectTarget(null)}
-                  className="px-4 py-2 border-[1.5px] border-ink rounded-[6px] bg-white font-bold"
+                  className="px-4 py-2 rounded-full campus-btn-secondary font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === rejectTarget.id}
-                  className="px-4 py-2 bg-rose-600 text-white border-[1.5px] border-ink rounded-[6px] font-bold"
+                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full font-bold"
                 >
                   Confirm Rejection
                 </button>

@@ -33,23 +33,23 @@ export default function ProctorStudentsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[#FFFDF5] dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] p-5 shadow-[3px_3px_0px_#2b2622] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="campus-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="p-1.5 rounded-[4px] bg-indigo-600 text-white">
+            <span className="p-1.5 rounded-lg bg-indigo-600 text-white">
               <GraduationCap size={16} />
             </span>
-            <h1 className="text-xl sm:text-2xl font-black text-ink dark:text-white">
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
               Student Directory &amp; Activity Ledger
             </h1>
           </div>
-          <p className="text-xs font-mono text-zinc-500">
+          <p className="text-xs font-mono text-[var(--text-secondary)]">
             Track 100 AICTE activity point progress across batches and departments.
           </p>
         </div>
 
-        <div className="text-xs font-mono bg-white dark:bg-zinc-800 px-3.5 py-2 border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] shrink-0">
-          Showing: <strong className="text-indigo-700">{students.length} Students</strong>
+        <div className="text-xs font-mono bg-[var(--surface-secondary)] text-[var(--text-primary)] px-3.5 py-2 border border-[var(--border)] rounded-full shrink-0">
+          Showing: <strong className="text-indigo-600 dark:text-indigo-400">{students.length} Students</strong>
         </div>
       </div>
 
@@ -60,10 +60,8 @@ export default function ProctorStudentsPage() {
               key={br}
               type="button"
               onClick={() => setBranchFilter(br)}
-              className={`text-xs font-mono font-bold px-3 py-1.5 rounded-[6px] border-[1.5px] shrink-0 ${
-                branchFilter === br
-                  ? 'bg-ink text-white border-ink shadow-[2px_2px_0px_#2b2622]'
-                  : 'bg-white text-ink border-ink/30 hover:border-ink'
+              className={`text-xs font-mono font-bold px-3.5 py-1.5 rounded-full shrink-0 ${
+                branchFilter === br ? 'campus-chip-active shadow-sm' : 'campus-chip'
               }`}
             >
               {br}
@@ -72,81 +70,81 @@ export default function ProctorStudentsPage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search size={13} className="absolute left-3 top-2.5 text-zinc-400" />
+          <Search size={13} className="absolute left-3.5 top-2.5 text-[var(--text-secondary)]" />
           <input
             type="text"
             placeholder="Search name, USN, email…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full text-xs font-mono border-[1.5px] border-ink rounded-[6px] pl-8 pr-3 py-1.5 bg-white dark:bg-zinc-900 shadow-[1.5px_1.5px_0px_#2b2622]"
+            className="w-full text-xs font-mono campus-input rounded-full pl-9 pr-3 py-2"
           />
         </div>
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300">
           {error}
         </div>
       )}
 
-      <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] overflow-hidden">
-        <div className="grid grid-cols-12 px-5 py-3 text-[11px] font-mono font-bold text-zinc-500 uppercase tracking-wider bg-canvas dark:bg-zinc-800 border-b-[1.5px] border-ink">
+      <div className="campus-card overflow-hidden">
+        <div className="grid grid-cols-12 px-5 py-3 text-[11px] font-mono font-bold text-[var(--text-secondary)] uppercase tracking-wider bg-[var(--surface-secondary)] border-b border-[var(--border)]">
           <div className="col-span-5 sm:col-span-5">Student</div>
           <div className="col-span-3 sm:col-span-3">Department</div>
           <div className="col-span-4 sm:col-span-4 text-right">Activity Points / 100</div>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-xs font-mono text-zinc-500">Loading students…</div>
+          <div className="p-8 text-center text-xs font-mono text-[var(--text-secondary)]">Loading students…</div>
         ) : students.length === 0 ? (
-          <div className="p-8 text-center text-xs font-mono text-zinc-500">
+          <div className="p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
             No students match this filter.
           </div>
         ) : (
-          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <div className="divide-y divide-[var(--border)]">
             {students.map((st) => {
               const pct = Math.min(100, st.activityPoints);
               const cleared = st.activityPoints >= 100;
               return (
                 <div
                   key={st.id}
-                  className="grid grid-cols-12 px-5 py-3.5 items-center hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
+                  className="grid grid-cols-12 px-5 py-3.5 items-center hover:bg-[var(--surface-secondary)]/50 transition-colors"
                 >
                   <div className="col-span-5 sm:col-span-5 min-w-0 pr-2">
                     <div className="flex items-center gap-2">
-                      <strong className="text-xs font-bold text-ink dark:text-zinc-100 truncate">
+                      <strong className="text-xs font-bold text-[var(--text-primary)] truncate">
                         {st.name}
                       </strong>
                       {st.role === 'COORDINATOR' && st.coordinatorClub && (
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0">
                           {st.coordinatorClub.code} Coord
                         </span>
                       )}
                     </div>
-                    <span className="block text-[11px] font-mono text-zinc-500 truncate">
+                    <span className="block text-[11px] font-mono text-[var(--text-secondary)] truncate">
                       {st.usn ?? 'No USN'} • {st.email}
                     </span>
                   </div>
 
                   <div className="col-span-3 sm:col-span-3 text-xs font-mono">
-                    <span className="font-bold text-ink dark:text-zinc-200">
+                    <span className="font-bold text-[var(--text-primary)]">
                       {st.branch ?? '—'}
                     </span>
-                    <span className="block text-[10px] text-zinc-500">
+                    <span className="block text-[10px] text-[var(--text-secondary)]">
                       {st.semester ? `Sem ${st.semester}` : ''}
                       {st.gradYear ? ` • '${String(st.gradYear).slice(-2)}` : ''}
                     </span>
                   </div>
 
                   <div className="col-span-4 sm:col-span-4 flex items-center justify-end gap-3">
-                    <div className="hidden sm:block w-28 bg-zinc-200 dark:bg-zinc-800 h-2 rounded-[2px] overflow-hidden border border-ink/20">
+                    <div className="hidden sm:block w-28 bg-[var(--surface-secondary)] h-2 rounded-full overflow-hidden border border-[var(--border)]">
                       <div
-                        className={`h-full ${cleared ? 'bg-emerald-600' : 'bg-[#c2553a]'}`}
+                        className={`h-full ${cleared ? 'bg-emerald-600' : 'bg-[var(--accent)]'}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="text-right font-mono text-xs font-bold">
-                      {st.activityPoints} <span className="text-zinc-400 font-normal">/ 100</span>
+                    <div className="text-right font-mono text-xs font-bold text-[var(--text-primary)]">
+                      {st.activityPoints} <span className="text-[var(--text-secondary)] font-normal">/ 100</span>
                     </div>
                   </div>
                 </div>

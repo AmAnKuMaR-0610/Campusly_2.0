@@ -130,10 +130,10 @@ export default function FindTeammatePage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-ink dark:text-zinc-100">
-            Find Teammates & Squads
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            Find Teammates &amp; Squads
           </h1>
-          <p className="text-xs text-zinc-500 font-mono mt-1">
+          <p className="text-xs text-[var(--text-secondary)] font-mono mt-1">
             Connect with BMSCE peers for hackathons, paper presentations, and tech teams.
           </p>
         </div>
@@ -141,7 +141,7 @@ export default function FindTeammatePage() {
         <button
           type="button"
           onClick={() => setShowPostModal(true)}
-          className="bg-[#c2553a] hover:bg-[#a83f26] text-white font-mono text-xs font-bold px-4 py-2.5 rounded-[6px] border-[1.5px] border-ink shadow-[3px_3px_0px_#2b2622] flex items-center gap-1.5 self-start sm:self-auto"
+          className="bg-[var(--accent)] hover:opacity-95 text-white font-semibold text-xs px-4 py-2.5 rounded-full shadow-sm flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus size={14} /> Post Squad Request
         </button>
@@ -149,7 +149,7 @@ export default function FindTeammatePage() {
 
       {/* Filter Chips */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        <span className="text-xs font-mono font-bold text-zinc-500 flex items-center gap-1 mr-1 shrink-0">
+        <span className="text-xs font-mono font-bold text-[var(--text-secondary)] flex items-center gap-1 mr-1 shrink-0">
           <Filter size={12} /> Filter:
         </span>
         {['all', 'hackathon', 'design', 'robotics', 'paper'].map((cat) => (
@@ -157,10 +157,8 @@ export default function FindTeammatePage() {
             key={cat}
             type="button"
             onClick={() => setFilter(cat)}
-            className={`text-xs font-semibold px-3.5 py-1.5 rounded-full border-[1.5px] border-ink capitalize transition-all shrink-0 ${
-              filter === cat
-                ? 'bg-ink text-white shadow-[2px_2px_0px_#2b2622]'
-                : 'bg-white text-ink hover:bg-zinc-100'
+            className={`text-xs font-semibold px-4 py-1.5 rounded-full capitalize shrink-0 ${
+              filter === cat ? 'campus-chip-active shadow-sm' : 'campus-chip'
             }`}
           >
             {cat}
@@ -173,14 +171,14 @@ export default function FindTeammatePage() {
           {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
-              className="h-44 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse"
+              className="h-44 campus-card animate-pulse"
             />
           ))}
         </div>
       )}
 
       {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-600 dark:text-rose-300 font-bold flex justify-between">
           <span>Could not load squads: {error}</span>
           <button onClick={loadData} className="underline">
             Retry
@@ -189,7 +187,7 @@ export default function FindTeammatePage() {
       )}
 
       {!loading && !error && squads.length === 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
+        <div className="campus-card p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
           No open squad requests in this category yet. Be the first to post!
         </div>
       )}
@@ -201,15 +199,15 @@ export default function FindTeammatePage() {
           return (
             <div
               key={squad.id}
-              className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5 flex flex-col justify-between hover:shadow-[5px_5px_0px_#2b2622] hover:-translate-y-0.5 transition-all"
+              className="campus-card p-5 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[11px] font-mono font-bold uppercase bg-[#EFF2FE] border border-ink rounded-[4px] px-2 py-0.5 text-[#3730A3] truncate">
+                  <span className="text-[11px] font-mono font-bold uppercase bg-indigo-500/15 border border-indigo-500/30 rounded-full px-2.5 py-0.5 text-indigo-700 dark:text-indigo-300 truncate">
                     {squad.eventName}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[11px] font-mono font-bold text-amber-800 bg-amber-100 border border-ink px-1.5 py-0.5 rounded-[4px]">
+                    <span className="text-[11px] font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
                       {squad.slotsOpen} Slot{squad.slotsOpen > 1 ? 's' : ''} Open
                     </span>
                     {canDelete && (
@@ -217,7 +215,7 @@ export default function FindTeammatePage() {
                         type="button"
                         title="Delete squad request"
                         onClick={() => setDeleteTarget(squad)}
-                        className="p-1 border border-zinc-300 rounded-[4px] hover:border-rose-500 hover:bg-rose-50 text-rose-600"
+                        className="p-1.5 border border-[var(--border)] rounded-lg hover:border-rose-500 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -225,11 +223,11 @@ export default function FindTeammatePage() {
                   </div>
                 </div>
 
-                <h3 className="font-bold text-base mt-2 mb-1 text-ink dark:text-zinc-100">
+                <h3 className="font-display font-bold text-base mt-2 mb-1 text-[var(--text-primary)]">
                   {squad.title}
                 </h3>
-                <p className="text-xs font-mono text-zinc-500 dark:text-zinc-400">
-                  Posted by <strong className="text-ink dark:text-zinc-200">{squad.author}</strong>
+                <p className="text-xs font-mono text-[var(--text-secondary)]">
+                  Posted by <strong className="text-[var(--text-primary)]">{squad.author}</strong>
                   {squad.branch ? ` (${squad.branch})` : ''} •{' '}
                   <span className="uppercase">{squad.category}</span>
                 </p>
@@ -239,7 +237,7 @@ export default function FindTeammatePage() {
                     {squad.skillsNeeded.map((skill, i) => (
                       <span
                         key={i}
-                        className="text-[11px] font-mono border border-ink rounded-[4px] px-2 py-0.5 bg-canvas dark:bg-zinc-800 text-ink dark:text-zinc-200"
+                        className="text-[11px] font-mono border border-[var(--border)] rounded-full px-2.5 py-0.5 bg-[var(--surface-secondary)] text-[var(--text-primary)]"
                       >
                         {skill}
                       </span>
@@ -248,14 +246,14 @@ export default function FindTeammatePage() {
                 )}
               </div>
 
-              <div className="mt-5 pt-4 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-                <span className="text-xs font-mono font-bold bg-zinc-100 dark:bg-zinc-800 px-2 py-1 border border-zinc-300 dark:border-zinc-700 rounded truncate">
+              <div className="mt-5 pt-4 border-t border-[var(--border)] flex items-center justify-between gap-2">
+                <span className="text-xs font-mono font-semibold bg-[var(--surface-secondary)] text-[var(--text-primary)] px-2.5 py-1 border border-[var(--border)] rounded-lg truncate">
                   Contact: {squad.contact}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCopyContact(squad)}
-                  className="bg-ink text-white font-mono text-xs font-bold px-3 py-1.5 rounded-[6px] border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] hover:bg-zinc-800 flex items-center gap-1.5 shrink-0"
+                  className="campus-btn-dark font-mono text-xs font-bold px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shrink-0"
                 >
                   <MessageSquare size={12} />
                   <span>Copy Contact</span>
@@ -270,27 +268,27 @@ export default function FindTeammatePage() {
       {/* Post Request Modal */}
       {showPostModal && (
         <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/55 backdrop-blur-xs z-[60] flex items-center justify-center p-4"
           onClick={() => setShowPostModal(false)}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] p-6 max-w-lg w-full"
+            className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl p-6 max-w-lg w-full"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
-                <Sparkles size={18} className="text-[#c2553a]" />
-                <h2 className="text-lg font-bold">Post Squad / Teammate Callout</h2>
+                <Sparkles size={18} className="text-[var(--accent)]" />
+                <h2 className="font-display text-lg font-bold">Post Squad / Teammate Callout</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPostModal(false)}
-                className="p-1 border border-ink rounded-[4px]"
+                className="p-1.5 rounded-full campus-btn-secondary"
               >
                 <X size={14} />
               </button>
             </div>
-            <p className="text-xs text-zinc-500 font-mono mb-4">
+            <p className="text-xs text-[var(--text-secondary)] font-mono mb-4">
               Find partners with complementary skills for upcoming events.
             </p>
 
@@ -301,7 +299,7 @@ export default function FindTeammatePage() {
                   <select
                     value={newEvent}
                     onChange={(e) => setNewEvent(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                    className="w-full campus-input rounded-xl p-2.5"
                   >
                     {events.map((ev) => (
                       <option key={ev.id} value={ev.title}>
@@ -317,7 +315,7 @@ export default function FindTeammatePage() {
                   <select
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as SquadCategory)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                    className="w-full campus-input rounded-xl p-2.5"
                   >
                     <option value="hackathon">Hackathon</option>
                     <option value="design">Design</option>
@@ -338,7 +336,7 @@ export default function FindTeammatePage() {
                   placeholder="e.g., Need UI designer with Figma experience"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                  className="w-full campus-input rounded-xl p-2.5"
                 />
               </div>
 
@@ -349,7 +347,7 @@ export default function FindTeammatePage() {
                   placeholder="React, Python, Figma, Circuit Design"
                   value={newSkills}
                   onChange={(e) => setNewSkills(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                  className="w-full campus-input rounded-xl p-2.5"
                 />
               </div>
 
@@ -363,7 +361,7 @@ export default function FindTeammatePage() {
                     max={10}
                     value={newSlots}
                     onChange={(e) => setNewSlots(Number(e.target.value))}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                    className="w-full campus-input rounded-xl p-2.5"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -375,7 +373,7 @@ export default function FindTeammatePage() {
                     placeholder="@yourhandle or +91 98765 43210"
                     value={newContact}
                     onChange={(e) => setNewContact(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2 bg-white dark:bg-zinc-800"
+                    className="w-full campus-input rounded-xl p-2.5"
                   />
                 </div>
               </div>
@@ -384,14 +382,14 @@ export default function FindTeammatePage() {
                 <button
                   type="button"
                   onClick={() => setShowPostModal(false)}
-                  className="flex-1 bg-white dark:bg-zinc-800 border-[1.5px] border-ink font-bold py-2 rounded-[6px]"
+                  className="flex-1 campus-btn-secondary font-bold py-2.5 rounded-full"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 bg-[#c2553a] hover:bg-[#a83f26] text-white border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] font-bold py-2 rounded-[6px] disabled:opacity-60"
+                  className="flex-1 bg-[var(--accent)] hover:opacity-95 text-white font-bold py-2.5 rounded-full disabled:opacity-60"
                 >
                   {submitting ? 'Publishing…' : 'Publish Callout'}
                 </button>

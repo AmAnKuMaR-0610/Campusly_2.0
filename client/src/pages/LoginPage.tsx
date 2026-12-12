@@ -196,7 +196,7 @@ export default function LoginPage() {
                   placeholder="name@bmsce.ac.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white text-[#2b2622] placeholder:text-zinc-400 focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
                 />
                 <span className="text-[10px] font-mono text-zinc-500 mt-1 flex items-center gap-1">
                   <ShieldCheck size={11} className="text-emerald-600" /> Official @bmsce.ac.in email required
@@ -213,7 +213,7 @@ export default function LoginPage() {
                   placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-3 bg-white text-[#2b2622] placeholder:text-zinc-400 focus:outline-none focus:shadow-[2px_2px_0px_#2b2622] transition-all"
                 />
               </div>
 
@@ -238,7 +238,7 @@ export default function LoginPage() {
                   placeholder="e.g., Priya Nair"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white"
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white text-[#2b2622] placeholder:text-zinc-400"
                 />
               </div>
 
@@ -252,7 +252,7 @@ export default function LoginPage() {
                   placeholder="name@bmsce.ac.in"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white"
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white text-[#2b2622] placeholder:text-zinc-400"
                 />
               </div>
 
@@ -267,7 +267,7 @@ export default function LoginPage() {
                   placeholder="At least 8 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white"
+                  className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2.5 bg-white text-[#2b2622] placeholder:text-zinc-400"
                 />
               </div>
 
@@ -279,7 +279,7 @@ export default function LoginPage() {
                     placeholder="1BM23CS099"
                     value={usn}
                     onChange={(e) => setUsn(e.target.value.toUpperCase())}
-                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white uppercase"
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400 uppercase"
                   />
                 </div>
                 <div>
@@ -287,7 +287,7 @@ export default function LoginPage() {
                   <select
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white"
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400"
                   >
                     <option value="CSE">CSE</option>
                     <option value="ISE">ISE</option>
@@ -307,7 +307,7 @@ export default function LoginPage() {
                     max={8}
                     value={semester}
                     onChange={(e) => setSemester(e.target.value)}
-                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white"
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400"
                   />
                 </div>
                 <div>
@@ -318,7 +318,7 @@ export default function LoginPage() {
                     max={2035}
                     value={gradYear}
                     onChange={(e) => setGradYear(e.target.value)}
-                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white"
+                    className="w-full text-xs font-mono border-[1.5px] border-[#2b2622] rounded-[6px] p-2 bg-white text-[#2b2622] placeholder:text-zinc-400"
                   />
                 </div>
               </div>

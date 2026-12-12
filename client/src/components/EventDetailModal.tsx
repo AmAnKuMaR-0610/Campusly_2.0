@@ -68,11 +68,11 @@ export default function EventDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Club-Themed / Poster Header */}
@@ -81,7 +81,7 @@ export default function EventDetailModal({
             event.clubTheme?.themeKey && event.clubTheme.themeKey !== 'default'
               ? clubTheme.gradientClass
               : event.posterBg
-          } p-6 text-white border-b-[1.5px] border-ink shrink-0 overflow-hidden`}
+          } p-6 text-white border-b border-[var(--border)] shrink-0 overflow-hidden`}
         >
           {posterSrc ? (
             <>
@@ -99,23 +99,23 @@ export default function EventDetailModal({
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="relative z-10 float-right bg-white/90 hover:bg-white text-ink p-1.5 rounded-[4px] border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] transition-all"
+            className="relative z-10 float-right bg-black/40 hover:bg-black/60 text-white p-1.5 rounded-full border border-white/25 transition-all"
           >
             <X size={16} />
           </button>
 
           <div className="relative z-10 flex flex-wrap items-center gap-2 mb-2 text-xs font-mono font-bold uppercase tracking-wider pr-10">
             <span
-              className="bg-white text-ink px-2 py-0.5 rounded-[4px] border border-ink"
+              className="bg-white/95 text-[#29252A] px-2.5 py-0.5 rounded-full"
               style={{ borderLeftWidth: '4px', borderLeftColor: clubTheme.accentHex }}
             >
               {event.club}
             </span>
-            <span className="bg-ink/70 px-2 py-0.5 rounded-[4px] border border-white/20">
+            <span className="bg-black/50 text-white px-2.5 py-0.5 rounded-full border border-white/20">
               {event.category}
             </span>
             {event.completed && (
-              <span className="bg-emerald-500 text-white px-2 py-0.5 rounded-[4px] border border-white/30">
+              <span className="bg-emerald-500 text-white px-2.5 py-0.5 rounded-full">
                 Completed
               </span>
             )}
@@ -139,14 +139,14 @@ export default function EventDetailModal({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/50 shrink-0 font-mono text-xs font-bold">
+        <div className="flex border-b border-[var(--border)] bg-[var(--surface-secondary)]/50 shrink-0 font-mono text-xs font-bold">
           <button
             type="button"
             onClick={() => setActiveTab('details')}
-            className={`flex-1 py-3 text-center transition-colors border-r border-zinc-200 dark:border-zinc-700 ${
+            className={`flex-1 py-3 text-center transition-colors border-r border-[var(--border)] ${
               activeTab === 'details'
-                ? 'bg-white dark:bg-zinc-900 text-ink dark:text-white border-b-2 border-b-ink'
-                : 'text-zinc-500 hover:text-ink'
+                ? 'bg-[var(--surface)] text-[var(--text-primary)] border-b-2 border-b-[var(--accent)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Overview &amp; Rules
@@ -157,8 +157,8 @@ export default function EventDetailModal({
               onClick={() => setActiveTab('register')}
               className={`flex-1 py-3 text-center transition-colors ${
                 activeTab === 'register'
-                  ? 'bg-white dark:bg-zinc-900 text-ink dark:text-white border-b-2 border-b-ink'
-                  : 'text-zinc-500 hover:text-ink'
+                  ? 'bg-[var(--surface)] text-[var(--text-primary)] border-b-2 border-b-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {event.isRegistered ? 'Status: Registered ✓' : 'Registration Form'}
@@ -171,7 +171,7 @@ export default function EventDetailModal({
           {activeTab === 'details' ? (
             <>
               {posterSrc && (
-                <div className="rounded-[6px] border-[1.5px] border-ink overflow-hidden bg-zinc-950 max-h-64">
+                <div className="rounded-xl border border-[var(--border)] overflow-hidden bg-zinc-950 max-h-64">
                   <img
                     src={posterSrc}
                     alt={`${event.title} poster`}
@@ -181,39 +181,39 @@ export default function EventDetailModal({
               )}
 
               <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 border-[1.5px] border-ink rounded-[4px] bg-canvas dark:bg-zinc-800">
-                  <span className="text-[10px] font-mono font-bold text-zinc-500 uppercase block">
+                <div className="p-3 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)]">
+                  <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)] uppercase block">
                     Availability
                   </span>
-                  <span className="text-sm sm:text-base font-bold font-mono text-ink dark:text-zinc-100 mt-0.5 block">
+                  <span className="text-sm sm:text-base font-bold font-mono text-[var(--text-primary)] mt-0.5 block">
                     {event.seatsLeft} / {event.totalSeats} Left
                   </span>
                 </div>
-                <div className="p-3 border-[1.5px] border-ink rounded-[4px] bg-[#EDF9F3]">
-                  <span className="text-[10px] font-mono font-bold text-emerald-800 uppercase block">
+                <div className="p-3 border border-emerald-500/30 rounded-xl bg-emerald-500/12">
+                  <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 uppercase block">
                     Activity Score
                   </span>
-                  <span className="text-sm sm:text-base font-bold font-mono text-emerald-950 mt-0.5 flex items-center gap-1">
+                  <span className="text-sm sm:text-base font-bold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5 flex items-center gap-1">
                     <Sparkles size={14} /> +{event.points} Pts
                   </span>
                 </div>
-                <div className="p-3 border-[1.5px] border-ink rounded-[4px] bg-canvas dark:bg-zinc-800">
-                  <span className="text-[10px] font-mono font-bold text-zinc-500 uppercase block">
+                <div className="p-3 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)]">
+                  <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)] uppercase block">
                     Entry
                   </span>
-                  <span className="text-sm sm:text-base font-bold font-mono text-ink dark:text-zinc-100 mt-0.5 block truncate">
+                  <span className="text-sm sm:text-base font-bold font-mono text-[var(--text-primary)] mt-0.5 block truncate">
                     {event.entryFee}
                   </span>
                 </div>
               </div>
 
               {hasClash && (
-                <div className="p-3 bg-amber-50 border-[1.5px] border-ink rounded-[4px] text-xs text-amber-950">
-                  <div className="flex items-center gap-1.5 font-bold mb-1 text-amber-900">
+                <div className="p-3 bg-amber-500/12 border border-amber-500/35 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+                  <div className="flex items-center gap-1.5 font-bold mb-1">
                     <AlertTriangle size={14} />
                     <span>TIMING OVERLAP DETECTED</span>
                   </div>
-                  <p className="text-[11px] leading-relaxed text-amber-800">
+                  <p className="text-[11px] leading-relaxed">
                     This event clashes with your existing schedule on {event.displayDate.month}{' '}
                     {event.displayDate.day}. You will be asked to confirm if you proceed.
                   </p>
@@ -221,23 +221,23 @@ export default function EventDetailModal({
               )}
 
               <div>
-                <h4 className="font-bold text-ink dark:text-zinc-100 mb-1.5 text-xs font-mono uppercase tracking-wider">
+                <h4 className="font-bold text-[var(--text-primary)] mb-1.5 text-xs font-mono uppercase tracking-wider">
                   Event Brief
                 </h4>
-                <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed text-xs sm:text-sm">
+                <p className="text-[var(--text-secondary)] leading-relaxed text-xs sm:text-sm">
                   {event.fullDesc}
                 </p>
               </div>
 
               <div>
-                <h4 className="font-bold text-ink dark:text-zinc-100 mb-1.5 text-xs font-mono uppercase tracking-wider">
+                <h4 className="font-bold text-[var(--text-primary)] mb-1.5 text-xs font-mono uppercase tracking-wider">
                   Eligibility &amp; Guidelines
                 </h4>
-                <p className="text-xs font-mono bg-zinc-100 dark:bg-zinc-800 p-2.5 rounded-[4px] border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200">
+                <p className="text-xs font-mono bg-[var(--surface-secondary)] p-2.5 rounded-xl border border-[var(--border)] text-[var(--text-primary)]">
                   📌 {event.eligibility}
                 </p>
                 {event.prerequisites && event.prerequisites.length > 0 && (
-                  <ul className="list-disc list-inside text-xs text-zinc-600 dark:text-zinc-300 space-y-1 mt-2 pl-1">
+                  <ul className="list-disc list-inside text-xs text-[var(--text-secondary)] space-y-1 mt-2 pl-1">
                     {event.prerequisites.map((req, i) => (
                       <li key={i}>{req}</li>
                     ))}
@@ -247,19 +247,19 @@ export default function EventDetailModal({
 
               {event.coordinators && event.coordinators.length > 0 && (
                 <div>
-                  <h4 className="font-bold text-ink dark:text-zinc-100 mb-2 text-xs font-mono uppercase tracking-wider">
+                  <h4 className="font-bold text-[var(--text-primary)] mb-2 text-xs font-mono uppercase tracking-wider">
                     Organizers
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {event.coordinators.map((c, idx) => (
                       <div
                         key={idx}
-                        className="p-2.5 border border-zinc-200 dark:border-zinc-700 rounded-[4px] bg-zinc-50 dark:bg-zinc-800 flex flex-col justify-between text-xs"
+                        className="p-2.5 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)] flex flex-col justify-between text-xs"
                       >
-                        <span className="font-bold text-ink dark:text-zinc-100">
+                        <span className="font-bold text-[var(--text-primary)]">
                           {c.name} ({c.role})
                         </span>
-                        <span className="font-mono text-zinc-500 dark:text-zinc-400 text-[11px] mt-0.5">
+                        <span className="font-mono text-[var(--text-secondary)] text-[11px] mt-0.5">
                           {c.contact}
                         </span>
                       </div>
@@ -273,20 +273,20 @@ export default function EventDetailModal({
               {isOwnClubEvent ? (
                 <div className="text-center py-8 space-y-2">
                   <h3 className="font-bold text-base">Coordinator Restriction</h3>
-                  <p className="text-xs font-mono text-zinc-500 max-w-sm mx-auto">
+                  <p className="text-xs font-mono text-[var(--text-secondary)] max-w-sm mx-auto">
                     As a coordinator for {event.club}, you cannot register as a participant for your
-                    own club&apos;s event. Manage this event in <strong>Manage Events</strong>.
+                    own club&apos;s event. Manage this event in <strong>Coordinator Studio</strong>.
                   </p>
                 </div>
               ) : event.isRegistered ? (
                 <div className="text-center py-8 space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622]">
+                  <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center border border-emerald-500/30">
                     <CheckCircle2 size={24} />
                   </div>
-                  <h3 className="font-bold text-lg text-ink dark:text-zinc-100">
+                  <h3 className="font-bold text-lg text-[var(--text-primary)]">
                     Registration Confirmed
                   </h3>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto font-mono">
+                  <p className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto font-mono">
                     Linked to <strong>{user?.email}</strong>
                     {usn ? ` (USN: ${usn})` : ''}. Attendance awards +{event.points} AICTE Activity
                     Points.
@@ -303,26 +303,26 @@ export default function EventDetailModal({
                         setIsSubmitting(false);
                       }
                     }}
-                    className="text-xs font-mono text-rose-600 hover:underline font-bold mt-2 disabled:opacity-60"
+                    className="text-xs font-mono text-rose-600 dark:text-rose-400 hover:underline font-bold mt-2 disabled:opacity-60"
                   >
                     {isSubmitting ? 'Cancelling…' : 'Cancel Registration'}
                   </button>
                 </div>
               ) : isSoldOut ? (
                 <div className="text-center py-8 space-y-2">
-                  <div className="w-12 h-12 rounded-full bg-zinc-100 text-zinc-600 mx-auto flex items-center justify-center border-[1.5px] border-ink">
+                  <div className="w-12 h-12 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)] mx-auto flex items-center justify-center border border-[var(--border)]">
                     <Ticket size={24} />
                   </div>
                   <h3 className="font-bold text-lg">Housefull / Registrations Closed</h3>
-                  <p className="text-xs text-zinc-500 font-mono">
+                  <p className="text-xs text-[var(--text-secondary)] font-mono">
                     All {event.totalSeats} seats have been reserved.
                   </p>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {hasClash && (
-                    <div className="p-3 bg-amber-50 border-[1.5px] border-ink rounded-[4px] text-xs text-amber-950 flex items-start gap-2">
-                      <AlertTriangle size={15} className="text-amber-800 shrink-0 mt-0.5" />
+                    <div className="p-3 bg-amber-500/12 border border-amber-500/35 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                      <AlertTriangle size={15} className="shrink-0 mt-0.5" />
                       <span>Note: You have another registered event overlapping this time slot.</span>
                     </div>
                   )}
@@ -335,7 +335,7 @@ export default function EventDetailModal({
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="w-full text-xs font-mono border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800 focus:outline-none focus:bg-white"
+                        className="w-full text-xs font-mono campus-input rounded-xl p-2.5"
                       />
                     </div>
                     <div>
@@ -345,7 +345,7 @@ export default function EventDetailModal({
                         placeholder="1BM22CS142"
                         value={usn}
                         onChange={(e) => setUsn(e.target.value.toUpperCase())}
-                        className="w-full text-xs font-mono border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800 focus:outline-none focus:bg-white uppercase"
+                        className="w-full text-xs font-mono campus-input rounded-xl p-2.5 uppercase"
                       />
                     </div>
                   </div>
@@ -356,7 +356,7 @@ export default function EventDetailModal({
                       type="email"
                       disabled
                       value={user?.email ?? ''}
-                      className="w-full text-xs font-mono border border-zinc-300 dark:border-zinc-700 rounded-[4px] p-2.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                      className="w-full text-xs font-mono border border-[var(--border)] rounded-xl p-2.5 bg-[var(--surface-secondary)] text-[var(--text-secondary)] opacity-75 cursor-not-allowed"
                     />
                   </div>
 
@@ -370,20 +370,20 @@ export default function EventDetailModal({
                         placeholder="e.g. ByteForce"
                         value={teamName}
                         onChange={(e) => setTeamName(e.target.value)}
-                        className="w-full text-xs font-mono border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800 focus:outline-none focus:bg-white"
+                        className="w-full text-xs font-mono campus-input rounded-xl p-2.5"
                       />
                     </div>
                   )}
 
-                  <div className="p-3 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-[4px] text-[11px] font-mono text-zinc-600 dark:text-zinc-300 flex items-center gap-2">
-                    <ShieldCheck size={14} className="text-emerald-700 shrink-0" />
+                  <div className="p-3 bg-[var(--surface-secondary)] border border-[var(--border)] rounded-xl text-[11px] font-mono text-[var(--text-secondary)] flex items-center gap-2">
+                    <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>Instant seat reservation &amp; reminder synced to your Campusly calendar.</span>
                   </div>
 
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-[#c2553a] hover:bg-[#a83f26] text-white font-mono text-xs font-bold py-3 px-4 rounded-[6px] border-[1.5px] border-ink shadow-[3px_3px_0px_#2b2622] transition-all active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-60"
+                    className="w-full bg-[var(--accent)] hover:opacity-95 text-white font-mono text-xs font-bold py-3 px-4 rounded-full transition-all disabled:opacity-60"
                   >
                     {isSubmitting ? 'Securing Slot…' : `Confirm Registration • ${event.entryFee}`}
                   </button>
@@ -395,20 +395,20 @@ export default function EventDetailModal({
 
         {/* Footer */}
         {activeTab === 'details' && !isProctor && (
-          <div className="p-4 border-t border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 flex items-center justify-between shrink-0">
-            <span className="text-xs font-mono text-zinc-600 dark:text-zinc-300">
+          <div className="p-4 border-t border-[var(--border)] bg-[var(--surface-secondary)]/60 flex items-center justify-between shrink-0">
+            <span className="text-xs font-mono text-[var(--text-secondary)]">
               {isSoldOut ? '0 Seats Left' : `${event.seatsLeft} slots remaining`}
             </span>
             <button
               type="button"
               disabled={isOwnClubEvent}
               onClick={() => setActiveTab('register')}
-              className={`font-mono text-xs font-bold py-2.5 px-5 rounded-[6px] border-[1.5px] border-ink shadow-[3px_3px_0px_#2b2622] transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+              className={`font-mono text-xs font-bold py-2.5 px-5 rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                 event.isRegistered
                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                   : isSoldOut
-                  ? 'bg-zinc-300 text-zinc-600 cursor-not-allowed'
-                  : 'bg-[#c2553a] text-white hover:bg-[#a83f26]'
+                  ? 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] cursor-not-allowed'
+                  : 'bg-[var(--accent)] text-white hover:opacity-95'
               }`}
             >
               {isOwnClubEvent

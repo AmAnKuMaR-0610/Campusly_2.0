@@ -73,6 +73,66 @@
     transform: translateY(-3px);
     box-shadow: var(--shadow-card-hover);
   }
+
+  .campus-btn-dark {
+    background-color: #29252A;
+    color: #FFFFFF;
+    border: 1.5px solid #29252A;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+  }
+  .campus-btn-dark:hover {
+    opacity: 0.9;
+  }
+  .dark .campus-btn-dark {
+    background-color: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
+  }
+
+  .campus-btn-secondary {
+    background-color: var(--surface);
+    color: var(--text-primary);
+    border: 1.5px solid var(--border);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+  .campus-btn-secondary:hover {
+    background-color: var(--surface-secondary);
+  }
+
+  .campus-chip {
+    background-color: var(--surface);
+    color: var(--text-secondary);
+    border: 1.5px solid var(--border);
+    transition: all 0.15s ease;
+  }
+  .campus-chip:hover {
+    color: var(--text-primary);
+    background-color: var(--surface-secondary);
+  }
+
+  .campus-chip-active {
+    background-color: #29252A;
+    color: #FFFFFF;
+    border: 1.5px solid #29252A;
+  }
+  .dark .campus-chip-active {
+    background-color: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
+  }
+
+  .campus-input {
+    background-color: var(--surface-secondary);
+    color: var(--text-primary);
+    border: 1.5px solid var(--border);
+  }
+  .campus-input::placeholder {
+    color: var(--text-secondary);
+  }
+  .campus-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
 }
 
 /* Hide scrollbars cleanly for horizontal pill strips */
