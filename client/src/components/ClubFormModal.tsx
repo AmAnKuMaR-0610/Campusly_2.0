@@ -69,9 +69,6 @@ function ClubFormDialog({
   const [memberCount, setMemberCount] = useState(
     initialClub?.memberCount ? String(initialClub.memberCount) : '25'
   );
-  const [isRecruiting, setIsRecruiting] = useState(
-    initialClub ? (initialClub.isRecruiting ?? initialClub.recruitmentStatus !== 'closed') : true
-  );
   const [themeKey, setThemeKey] = useState(initialClub?.themeKey || THEME_PRESETS[0].key);
   const [flagshipsText, setFlagshipsText] = useState(
     (initialClub?.flagshipFests ?? []).join(', ')
@@ -113,7 +110,6 @@ function ClubFormDialog({
         department: department.trim() || 'Campus-wide',
         summary: summary.trim(),
         about: about.trim(),
-        isRecruiting,
         established: established ? Number(established) : null,
         memberCount: memberCount ? Number(memberCount) : 25,
         themeKey: selectedTheme.key,
@@ -316,16 +312,6 @@ function ClubFormDialog({
               ))}
             </select>
           </div>
-
-          <label className="flex items-center justify-between p-3 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)]/50 cursor-pointer">
-            <span className="font-bold text-[var(--text-primary)]">Recruiting Open</span>
-            <input
-              type="checkbox"
-              checked={isRecruiting}
-              onChange={(e) => setIsRecruiting(e.target.checked)}
-              className="accent-[var(--accent)] w-4 h-4"
-            />
-          </label>
 
           <div className="pt-2 flex justify-end gap-2 border-t border-[var(--border)]">
             <button

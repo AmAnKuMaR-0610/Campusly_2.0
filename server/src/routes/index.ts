@@ -49,7 +49,7 @@ r.get("/clubs", club.list);
 r.get("/clubs/:id", club.get);
 r.post("/clubs", requireAuth, requireRole("PROCTOR"), club.create);
 r.put("/clubs/:id", requireAuth, requireRole("PROCTOR"), club.update);
-r.patch("/clubs/:id/recruitment", requireAuth, coordinator, club.setRecruitment);
+r.patch("/clubs/:id/recruitment", requireAuth, requireRole("COORDINATOR"), club.setRecruitment);
 
 // Calendar
 r.get("/calendar", requireAuth, cal.mine);

@@ -146,6 +146,10 @@ export const update: RequestHandler = async (req, res) => {
 
   const { coordinatorUserId, ...clubData } = clubBody.partial().parse(req.body);
 
+  if (clubData.isRecruiting !== undefined && clubData.isRecruiting !== exists.isRecruiting) {
+    throw new HttpError(403, "Only the coordinator of this club can change recruitment status");
+  }
+
   if (coordinatorUserId) {
     const target = await prisma.user.findUnique({ where: { id: coordinatorUserId } });
     if (!target) throw new HttpError(404, "Selected coordinator student not found");
@@ -207,17 +211,19 @@ export const update: RequestHandler = async (req, res) => {
 
 export const setRecruitment: RequestHandler = async (req, res) => {
   const { isRecruiting } = z.object({ isRecruiting: z.boolean() }).parse(req.body);
+  if (req.user!.role !== "COORDINATOR") {
+    throw new HttpError(403, "Only the coordinator of this club can change recruitment status");
+  }
+
   const club = await prisma.club.findUnique({ where: { id: req.params.id as string } });
   if (!club) throw new HttpError(404, "Club not found");
 
-  if (req.user!.role !== "PROCTOR") {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: req.user!.id },
-      select: { coordinatorClubId: true },
-    });
-    if (!dbUser?.coordinatorClubId || dbUser.coordinatorClubId !== club.id) {
-      throw new HttpError(403, "Coordinators can only toggle recruitment status for their own club");
-    }
+  const dbUser = await prisma.user.findUnique({
+    where: { id: req.user!.id },
+    select: { coordinatorClubId: true },
+  });
+  if (!dbUser?.coordinatorClubId || dbUser.coordinatorClubId !== club.id) {
+    throw new HttpError(403, "Coordinators can only toggle recruitment status for their own club");
   }
 
   const updated = await prisma.club.update({

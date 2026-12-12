@@ -148,8 +148,7 @@ export default function ClubsPage() {
   }, [selectedClub]);
 
   const canToggleRecruitment = (club: Club) =>
-    user?.role === 'PROCTOR' ||
-    (user?.role === 'COORDINATOR' && user.coordinatorClubId === club.id);
+    user?.role === 'COORDINATOR' && user.coordinatorClubId === club.id;
 
   const handleToggleRecruitment = async (club: Club, e?: React.MouseEvent) => {
     e?.stopPropagation();
