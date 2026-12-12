@@ -1,59 +1,98 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Award,
-  FileText,
-  CheckCircle2,
-  Clock,
-  XCircle,
   Plus,
-  Trash2,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  FileText,
   X,
-  UploadCloud,
-  Eye,
+  Upload,
+  ExternalLink,
 } from 'lucide-react';
 import {
-  deleteActivityApi,
   fetchActivityProofPreview,
   fetchPortfolio,
   getErrorMessage,
-  submitActivityApi,
+  uploadCertificateApi,
 } from '../services/api';
 import type { ActivityItem, PortfolioData } from '../types';
 import { useToast } from '../context/ToastContext';
-import ConfirmModal from '../components/ConfirmModal';
+import { useAuth } from '../context/AuthContext';
+
+function ProofThumbnail({ item }: { item: ActivityItem }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [mime, setMime] = useState<string | null>(item.proofMime ?? null);
+
+  useEffect(() => {
+    let active = true;
+    let revokeFn: (() => void) | undefined;
+    if (!item.hasProof) return;
+
+    fetchActivityProofPreview(item.id)
+      .then((res) => {
+        if (!active) {
+          res.revoke?.();
+          return;
+        }
+        revokeFn = res.revoke;
+        setSrc(res.url);
+        setMime(res.mime);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      revokeFn?.();
+    };
+  }, [item.id, item.hasProof]);
+
+  if (!src || mime === 'application/pdf') {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center bg-[var(--surface-secondary)] text-[var(--text-secondary)] gap-1.5">
+        <FileText size={26} />
+        <span className="text-[10px] font-mono uppercase">
+          {mime === 'application/pdf' ? 'PDF Document' : 'Loading preview...'}
+        </span>
+      </div>
+    );
+  }
+
+  return <img src={src} alt={item.title} className="w-full h-full object-cover" />;
+}
 
 export default function PortfolioPage() {
   const { showToast } = useToast();
+  const { refreshUser } = useAuth();
 
-  const [portfolio, setPortfolio] = useState<PortfolioData | null>(null);
+  const [data, setData] = useState<PortfolioData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(false);
 
-  const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Technical');
-  const [role, setRole] = useState('Participant');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [points, setPoints] = useState(10);
-  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    title: '',
+    category: 'Technical',
+    role: 'Participant',
+    date: new Date().toISOString().slice(0, 10),
+    points: 10,
+  });
+  const [proofFile, setProofFile] = useState<File | null>(null);
 
-  const [deleteTarget, setDeleteTarget] = useState<ActivityItem | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  const [proofPreview, setProofPreview] = useState<{
-    title: string;
+  const [lightbox, setLightbox] = useState<{
+    item: ActivityItem;
     url: string;
     mime: string | null;
     revoke?: () => void;
   } | null>(null);
-  const [loadingProofId, setLoadingProofId] = useState<string | null>(null);
 
   const loadPortfolio = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchPortfolio();
-      setPortfolio(data);
+      const res = await fetchPortfolio();
+      setData(res);
       setError('');
     } catch (err) {
       setError(getErrorMessage(err));
@@ -65,9 +104,9 @@ export default function PortfolioPage() {
   useEffect(() => {
     let active = true;
     fetchPortfolio()
-      .then((data) => {
+      .then((res) => {
         if (!active) return;
-        setPortfolio(data);
+        setData(res);
         setError('');
       })
       .catch((err) => {
@@ -81,39 +120,40 @@ export default function PortfolioPage() {
     };
   }, []);
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
-      setProofFile(null);
-      return;
+  const openLightbox = async (item: ActivityItem) => {
+    try {
+      const res = await fetchActivityProofPreview(item.id);
+      setLightbox({ item, url: res.url, mime: res.mime, revoke: res.revoke });
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
     }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Proof file must be 5 MB or smaller', 'error');
-      e.target.value = '';
-      return;
-    }
-    setProofFile(file);
   };
 
-  const handleSubmitActivity = async (e: React.FormEvent) => {
+  const closeLightbox = () => {
+    lightbox?.revoke?.();
+    setLightbox(null);
+  };
+
+  const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!proofFile) {
+      showToast('Please attach a certificate PDF or image (max 5 MB)', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
-      await submitActivityApi({
-        title: title.trim(),
-        category,
-        role: role.trim() || 'Participant',
-        date,
-        points: Number(points),
-        proofFile,
-      });
-      showToast('Activity submitted for proctor verification', 'success');
-      setShowSubmitModal(false);
-      setTitle('');
-      setRole('Participant');
-      setPoints(10);
+      await uploadCertificateApi({ ...form, proofFile });
+      showToast('Certificate uploaded and queued for Proctor verification', 'success');
+      setIsUploadOpen(false);
       setProofFile(null);
-      await loadPortfolio();
+      setForm({
+        title: '',
+        category: 'Technical',
+        role: 'Participant',
+        date: new Date().toISOString().slice(0, 10),
+        points: 10,
+      });
+      await Promise.all([loadPortfolio(), refreshUser()]);
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
     } finally {
@@ -121,359 +161,425 @@ export default function PortfolioPage() {
     }
   };
 
-  const handleViewProof = async (act: ActivityItem) => {
-    setLoadingProofId(act.id);
-    try {
-      const res = await fetchActivityProofPreview(act.id);
-      setProofPreview({ title: act.title, ...res });
-    } catch (err) {
-      showToast(getErrorMessage(err), 'error');
-    } finally {
-      setLoadingProofId(null);
-    }
-  };
+  const verifiedPoints = data?.verifiedPoints ?? data?.totalPoints ?? 0;
+  const pendingPoints = data?.pendingPoints ?? 0;
+  const totalLogged = verifiedPoints + pendingPoints;
+  const requiredPoints = data?.requiredPoints ?? 100;
+  const remaining = Math.max(0, requiredPoints - totalLogged);
+  const progressPct = Math.min(100, Math.round((totalLogged / requiredPoints) * 100));
 
-  const closeProofPreview = () => {
-    proofPreview?.revoke?.();
-    setProofPreview(null);
-  };
-
-  const handleDeleteActivity = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await deleteActivityApi(deleteTarget.id);
-      showToast('Submission removed', 'info');
-      setDeleteTarget(null);
-      await loadPortfolio();
-    } catch (err) {
-      showToast(getErrorMessage(err), 'error');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const totalPoints = portfolio?.totalPoints ?? 0;
-  const requiredPoints = portfolio?.requiredPoints ?? 100;
-  const pendingPoints = portfolio?.pendingPoints ?? 0;
-  const pct = Math.min(100, Math.round((totalPoints / requiredPoints) * 100));
-  const categoryEntries = Object.entries(portfolio?.byCategory ?? {});
+  const activities = data?.activities ?? [];
+  const visibleActivities = expanded ? activities : activities.slice(0, 3);
+  const certificates = data?.certificates ?? activities.filter((a) => a.hasProof);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-12">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-ink dark:text-zinc-100">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
             Activity Points &amp; Portfolio
           </h1>
-          <p className="text-xs text-zinc-500 font-mono mt-1">
-            Autonomous college &amp; VTU AICTE activity points verification ledger.
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            AICTE activity verification and extracurricular certificate vault.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <button
-            type="button"
-            onClick={() => setShowSubmitModal(true)}
-            className="bg-[#c2553a] hover:bg-[#a83f26] text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] px-3.5 py-2 font-mono text-xs font-bold flex items-center gap-1.5"
-          >
-            <Plus size={14} /> Submit Activity &amp; Proof
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="bg-ink text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] px-4 py-2 font-mono text-xs font-bold flex items-center gap-2 hover:bg-zinc-800"
-          >
-            <FileText size={14} /> Export Audit Dossier
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setIsUploadOpen(true)}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-semibold shadow-sm hover:opacity-95 transition-opacity self-start sm:self-auto whitespace-nowrap shrink-0"
+        >
+          <Plus size={14} /> Add Certificate
+        </button>
       </div>
 
-      {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="h-36 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse" />
-          <div className="h-36 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse md:col-span-2" />
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-4 campus-card h-44 animate-pulse" />
+          <div className="lg:col-span-8 campus-card h-44 animate-pulse" />
         </div>
-      )}
-
-      {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
-          <span>Could not load portfolio: {error}</span>
-          <button onClick={loadPortfolio} className="underline">
+      ) : error ? (
+        <div className="campus-card p-8 text-center space-y-3">
+          <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadPortfolio()}
+            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+          >
             Retry
           </button>
         </div>
-      )}
-
-      {!loading && !error && portfolio && (
+      ) : (
         <>
-          {/* Progress Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-[#FFFDF5] dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5">
-              <span className="text-[10px] font-mono font-bold tracking-wider text-amber-800 dark:text-amber-300 uppercase flex items-center gap-1">
-                <Award size={14} /> Degree Milestone
-              </span>
-              <div className="text-3xl font-black mt-2 text-ink dark:text-zinc-100">
-                {totalPoints}{' '}
-                <span className="text-sm font-bold text-zinc-500">/ {requiredPoints} PTS</span>
+          {/* Top Dashboard Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Left Card: Activity Points Progress */}
+            <div className="lg:col-span-4 campus-card p-5 flex flex-col justify-between space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
+                  <Award size={13} /> Activity Points
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                  Active
+                </span>
               </div>
-              <div className="w-full bg-zinc-200 dark:bg-zinc-700 h-2.5 rounded-full border border-ink mt-3 overflow-hidden">
-                <div className="bg-[#c2553a] h-full transition-all" style={{ width: `${pct}%` }} />
-              </div>
-              <span className="block text-[11px] font-mono text-zinc-600 dark:text-zinc-400 mt-2 font-semibold">
-                {portfolio.pointsToGo} points needed before graduation
-              </span>
-            </div>
 
-            <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-5 md:col-span-2 flex flex-col justify-between">
-              <span className="text-xs font-mono font-bold text-ink dark:text-zinc-100">
-                Verified Category Distribution
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 my-3 text-center">
-                {categoryEntries.length > 0 ? (
-                  categoryEntries.map(([cat, pts]) => (
-                    <div
-                      key={cat}
-                      className="p-2.5 border border-zinc-200 dark:border-zinc-700 rounded-[4px] bg-canvas dark:bg-zinc-800"
-                    >
-                      <span className="block text-base font-black text-ink dark:text-zinc-100">
-                        {pts} pts
-                      </span>
-                      <span className="block text-[10px] font-mono text-zinc-500 truncate">
-                        {cat}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="col-span-3 p-2.5 border border-dashed border-zinc-300 rounded-[4px] text-xs font-mono text-zinc-500">
-                    No verified category points recorded yet.
-                  </div>
-                )}
-
-                <div className="p-2.5 border border-amber-300 rounded-[4px] bg-amber-50/70">
-                  <span className="block text-base font-black text-amber-950">
-                    {pendingPoints} pts
+              <div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-display text-4xl font-extrabold text-[var(--text-primary)]">
+                    {totalLogged}
                   </span>
-                  <span className="block text-[10px] font-mono text-amber-800">Pending Review</span>
+                  <span className="text-xs font-mono text-[var(--text-secondary)]">
+                    / {requiredPoints} PTS
+                  </span>
+                </div>
+
+                <div className="w-full h-2 bg-[var(--surface-secondary)] rounded-full overflow-hidden mt-3">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent)' }}
+                  />
                 </div>
               </div>
-              <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 font-bold">
-                {totalPoints >= requiredPoints
-                  ? '✓ Graduation activity requirement fulfilled!'
-                  : `• ${categoryEntries.length} verified domain(s) logged on ledger`}
-              </span>
+
+              <p className="text-xs text-[var(--text-secondary)]">
+                {remaining} pts to 8th sem clearance
+              </p>
+            </div>
+
+            {/* Right Card: Summary & Clearance Status */}
+            <div className="lg:col-span-8 campus-card p-5 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display font-bold text-sm text-[var(--text-primary)]">
+                  Summary &amp; Clearance Status
+                </h2>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Autonomous Rubric 2026
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
+                <div className="p-4 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-center">
+                  <span className="block text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    Verified
+                  </span>
+                  <span className="block font-display text-xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">
+                    {verifiedPoints} pts
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-[14px] bg-amber-500/10 border border-amber-500/20 text-center">
+                  <span className="block text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    Pending Review
+                  </span>
+                  <span className="block font-display text-xl font-bold text-amber-700 dark:text-amber-300 mt-1">
+                    {pendingPoints} pts
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] text-center">
+                  <span className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                    Certificates
+                  </span>
+                  <span className="block font-display text-xl font-bold text-[var(--text-primary)] mt-1">
+                    {certificates.length} Uploaded
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 size={13} />
+                  {data?.domainHealth === 'healthy'
+                    ? 'Domain distribution healthy'
+                    : 'Add another category to diversify domain distribution'}
+                </span>
+                <span className="text-[var(--text-secondary)]">
+                  {data?.semesterPace || '~15 pts / semester pace'}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Ledger Table */}
-          <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] overflow-hidden">
-            <div className="px-6 py-4 border-b-[1.5px] border-ink bg-canvas dark:bg-zinc-800 flex justify-between items-center">
-              <span className="font-mono text-xs font-bold">Activity Participation Ledger</span>
-              <span className="text-[11px] font-mono text-zinc-500">
-                {portfolio.activities.length} Records
+          {/* Participated Events Ledger */}
+          <section className="campus-card overflow-hidden">
+            <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
+              <h2 className="font-display font-bold text-sm text-[var(--text-primary)]">
+                Participated Events
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Showing {visibleActivities.length} of {activities.length}
               </span>
             </div>
 
-            {portfolio.activities.length === 0 ? (
-              <div className="p-8 text-center text-xs font-mono text-zinc-500">
-                No activity records yet. Participate in events or submit an off-platform certificate!
+            {activities.length === 0 ? (
+              <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
+                No participated events or certificates logged yet. Click &ldquo;+ Add Certificate&rdquo;
+                to submit one.
               </div>
             ) : (
-              <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {portfolio.activities.map((act) => (
-                  <div
-                    key={act.id}
-                    className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)]">
+                        <th className="py-3 px-5 w-16">Status</th>
+                        <th className="py-3 px-4">Event Name</th>
+                        <th className="py-3 px-4">Date</th>
+                        <th className="py-3 px-5 text-right">Points</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]/70 text-xs">
+                      {visibleActivities.map((act) => (
+                        <tr
+                          key={act.id}
+                          className="hover:bg-[var(--surface-secondary)]/50 transition-colors"
+                        >
+                          <td className="py-3.5 px-5">
+                            <span
+                              className={`inline-block w-2.5 h-2.5 rounded-full ${
+                                act.status === 'verified'
+                                  ? 'bg-emerald-500'
+                                  : act.status === 'rejected'
+                                  ? 'bg-rose-500'
+                                  : 'bg-amber-400'
+                              }`}
+                            />
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <p className="font-semibold text-[var(--text-primary)]">{act.title}</p>
+                            <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                              {act.category}
+                              {act.rejectionReason && (
+                                <span className="text-rose-600 dark:text-rose-400 ml-2">
+                                  • Reason: {act.rejectionReason}
+                                </span>
+                              )}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 text-[var(--text-secondary)] whitespace-nowrap">
+                            {new Date(`${act.date}T00:00:00`).toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </td>
+                          <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <span className="font-mono font-bold text-[var(--text-primary)]">
+                                +{act.points}
+                              </span>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                  act.status === 'verified'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : act.status === 'rejected'
+                                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                }`}
+                              >
+                                {act.status === 'verified'
+                                  ? 'Verified'
+                                  : act.status === 'rejected'
+                                  ? 'Rejected'
+                                  : 'Pending Proof'}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {activities.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((p) => !p)}
+                    className="w-full py-3 border-t border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]/60 flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    <div className="space-y-1">
-                      <h4 className="font-bold text-sm text-ink dark:text-zinc-100">{act.title}</h4>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 font-mono">
-                        <span>{act.category}</span>
-                        <span>•</span>
-                        <span>{act.date}</span>
-                        <span>•</span>
-                        <span className="font-semibold text-ink dark:text-zinc-200">
-                          Role: {act.role ?? 'Participant'}
-                        </span>
-                      </div>
-                      {act.status === 'rejected' && act.rejectionReason && (
-                        <p className="text-[11px] font-mono text-rose-700 bg-rose-50 border border-rose-200 px-2 py-1 rounded-[4px] mt-1">
-                          Rejection reason: {act.rejectionReason}
-                        </p>
-                      )}
-                    </div>
+                    {expanded ? (
+                      <>
+                        Collapse Detailed Ledger <ChevronUp size={14} />
+                      </>
+                    ) : (
+                      <>
+                        Expand Detailed Ledger ({activities.length - 3} more){' '}
+                        <ChevronDown size={14} />
+                      </>
+                    )}
+                  </button>
+                )}
+              </>
+            )}
+          </section>
 
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                      <span className="font-mono font-bold text-xs px-2.5 py-1 border border-ink rounded-[4px] bg-[#EDF9F3] text-emerald-950">
-                        +{act.points} Pts
+          {/* Certificates & Scans Gallery */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-bold text-base text-[var(--text-primary)]">
+                Certificates &amp; Scans
+              </h2>
+              <span className="text-xs text-[var(--text-secondary)]">
+                {certificates.length} Uploaded
+              </span>
+            </div>
+
+            {certificates.length === 0 ? (
+              <div className="campus-card p-8 text-center text-xs text-[var(--text-secondary)]">
+                Uploaded certificate PDFs and scans will appear here with instant preview.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {certificates.map((cert) => (
+                  <button
+                    key={cert.id}
+                    type="button"
+                    onClick={() => void openLightbox(cert)}
+                    className="campus-card overflow-hidden text-left group flex flex-col"
+                  >
+                    <div className="relative h-36 w-full bg-[var(--surface-secondary)] overflow-hidden">
+                      <ProofThumbnail item={cert} />
+                      <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-black/75 text-white text-[10px] font-semibold backdrop-blur-xs">
+                        {cert.category}
                       </span>
-
-                      {act.hasProof && (
-                        <button
-                          type="button"
-                          disabled={loadingProofId === act.id}
-                          onClick={() => handleViewProof(act)}
-                          className="text-[11px] font-mono font-bold px-2.5 py-1 border border-ink rounded-[4px] bg-white dark:bg-zinc-800 hover:bg-zinc-100 flex items-center gap-1 no-print"
-                        >
-                          <Eye size={12} />
-                          {loadingProofId === act.id ? 'Loading…' : 'View Proof'}
-                        </button>
-                      )}
-
-                      {act.status === 'verified' ? (
-                        <span className="flex items-center gap-1 text-[11px] font-mono text-emerald-700 font-bold">
-                          <CheckCircle2 size={14} /> Verified
-                        </span>
-                      ) : act.status === 'rejected' ? (
-                        <span className="flex items-center gap-1 text-[11px] font-mono text-rose-600 font-bold">
-                          <XCircle size={14} /> Rejected
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-[11px] font-mono text-amber-700 font-bold">
-                          <Clock size={14} /> Pending
-                        </span>
-                      )}
-
-                      {act.status !== 'verified' && (
-                        <button
-                          type="button"
-                          title="Delete submission"
-                          onClick={() => setDeleteTarget(act)}
-                          className="p-1.5 border border-zinc-300 rounded-[4px] hover:border-rose-500 hover:bg-rose-50 text-rose-600 no-print"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
                     </div>
-                  </div>
+                    <div className="p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)]">
+                          {cert.title}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">{cert.date}</p>
+                      </div>
+                      <ExternalLink
+                        size={13}
+                        className="text-[var(--text-secondary)] group-hover:text-[var(--accent)] shrink-0"
+                      />
+                    </div>
+                  </button>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
 
-      {/* Submit Activity + Proof Modal */}
-      {showSubmitModal && (
+      {/* Upload Certificate Modal */}
+      {isUploadOpen && (
         <div
-          className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowSubmitModal(false)}
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsUploadOpen(false)}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-md overflow-hidden"
+            className="w-full max-w-md rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 bg-canvas dark:bg-zinc-800 border-b-[1.5px] border-ink flex items-center justify-between">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider">
-                Submit Off-Platform Activity
-              </span>
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Upload Activity Certificate</h2>
               <button
                 type="button"
-                onClick={() => setShowSubmitModal(false)}
-                className="p-1 border border-ink rounded-[4px] bg-white dark:bg-zinc-700"
+                onClick={() => setIsUploadOpen(false)}
+                className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
               >
-                <X size={13} />
+                <X size={15} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitActivity} className="p-5 space-y-4 text-xs font-mono">
+            <form onSubmit={handleUpload} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold mb-1">Activity / Certificate Title *</label>
+                <label className="block font-semibold mb-1">Event / Activity Name *</label>
                 <input
-                  type="text"
                   required
-                  minLength={3}
-                  placeholder="e.g., Smart India Hackathon Finalist"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="e.g. SIH Regional Finalist"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Category *</label>
+                  <label className="block font-semibold mb-1">Domain / Category *</label>
                   <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   >
                     <option value="Technical">Technical</option>
-                    <option value="Social Service">Social Service</option>
+                    <option value="Social Outreach">Social Outreach</option>
                     <option value="Cultural">Cultural</option>
+                    <option value="Hardware">Hardware</option>
                     <option value="Sports">Sports</option>
-                    <option value="Club Activity">Club Activity</option>
-                    <option value="Entrepreneurship">Entrepreneurship</option>
                   </select>
                 </div>
-
                 <div>
-                  <label className="block font-bold mb-1">Role</label>
+                  <label className="block font-semibold mb-1">Claimed Points *</label>
                   <input
-                    type="text"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold mb-1">Completion Date *</label>
-                  <input
-                    type="date"
                     required
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold mb-1">Claimed Points (1–50) *</label>
-                  <input
                     type="number"
-                    required
                     min={1}
                     max={50}
-                    value={points}
-                    onChange={(e) => setPoints(Number(e.target.value))}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.points}
+                    onChange={(e) => setForm({ ...form, points: Number(e.target.value) })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Role</label>
+                  <input
+                    value={form.role}
+                    onChange={(e) => setForm({ ...form, role: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Completion Date *</label>
+                  <input
+                    required
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold mb-1">
-                  Proof Certificate (PDF, JPG, PNG, WebP • Max 5 MB)
+                <label className="block font-semibold mb-1">
+                  Certificate File (PDF, JPG, PNG, WebP • max 5 MB) *
                 </label>
-                <label className="flex items-center justify-center gap-2 p-3 border-[1.5px] border-dashed border-ink rounded-[6px] bg-canvas dark:bg-zinc-800 cursor-pointer hover:bg-zinc-100">
-                  <UploadCloud size={16} className="text-[#c2553a]" />
+                <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] cursor-pointer hover:border-[var(--accent)] transition-colors">
+                  <Upload size={15} className="text-[var(--accent)]" />
                   <span className="truncate">
-                    {proofFile ? proofFile.name : 'Choose certificate file…'}
+                    {proofFile ? proofFile.name : 'Choose certificate file...'}
                   </span>
                   <input
                     type="file"
                     accept="application/pdf,image/jpeg,image/png,image/webp"
-                    onChange={handleFilePick}
+                    onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
                     className="hidden"
                   />
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowSubmitModal(false)}
-                  className="px-4 py-2 border-[1.5px] border-ink rounded-[6px] bg-white dark:bg-zinc-800 font-bold"
+                  onClick={() => setIsUploadOpen(false)}
+                  className="px-4 py-2 rounded-full bg-[var(--surface-secondary)] font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-[#c2553a] text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] font-bold disabled:opacity-60"
+                  className="px-5 py-2 rounded-full bg-[var(--accent)] text-white font-semibold disabled:opacity-50"
                 >
-                  {submitting ? 'Uploading…' : 'Submit for Review'}
+                  {submitting ? 'Uploading...' : 'Upload Certificate'}
                 </button>
               </div>
             </form>
@@ -481,55 +587,52 @@ export default function PortfolioPage() {
         </div>
       )}
 
-      {/* Proof Preview Modal */}
-      {proofPreview && (
+      {/* Certificate Lightbox Modal */}
+      {lightbox && (
         <div
-          className="fixed inset-0 z-[60] bg-ink/70 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={closeProofPreview}
+          className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={closeLightbox}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+            className="w-full max-w-3xl max-h-[90vh] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3 bg-canvas dark:bg-zinc-800 border-b-[1.5px] border-ink flex items-center justify-between">
-              <span className="font-mono text-xs font-bold truncate">{proofPreview.title} — Proof</span>
+            <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+              <div>
+                <h3 className="font-display font-bold text-sm text-[var(--text-primary)]">
+                  {lightbox.item.title}
+                </h3>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {lightbox.item.category} • +{lightbox.item.points} Pts • {lightbox.item.status}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={closeProofPreview}
-                className="p-1 border border-ink rounded-[4px] bg-white dark:bg-zinc-700"
+                onClick={closeLightbox}
+                className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
               >
-                <X size={13} />
+                <X size={16} />
               </button>
             </div>
-            <div className="p-4 flex-1 overflow-auto bg-zinc-100 dark:bg-zinc-950 flex items-center justify-center">
-              {proofPreview.mime === 'application/pdf' ? (
+
+            <div className="flex-1 bg-[var(--surface-secondary)] p-4 flex items-center justify-center overflow-auto">
+              {lightbox.mime === 'application/pdf' ? (
                 <iframe
-                  src={proofPreview.url}
-                  title={proofPreview.title}
-                  className="w-full h-[65vh] border border-zinc-300 rounded"
+                  src={lightbox.url}
+                  title={lightbox.item.title}
+                  className="w-full h-[65vh] rounded-xl bg-white"
                 />
               ) : (
                 <img
-                  src={proofPreview.url}
-                  alt={proofPreview.title}
-                  className="max-h-[65vh] w-auto object-contain rounded border border-zinc-300"
+                  src={lightbox.url}
+                  alt={lightbox.item.title}
+                  className="max-h-[70vh] max-w-full rounded-xl shadow-md object-contain"
                 />
               )}
             </div>
           </div>
         </div>
       )}
-
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        title="Remove Activity Submission"
-        description={`Delete "${deleteTarget?.title}" from your ledger?`}
-        confirmLabel="Remove"
-        variant="danger"
-        loading={deleting}
-        onConfirm={handleDeleteActivity}
-        onCancel={() => setDeleteTarget(null)}
-      />
     </div>
   );
 }

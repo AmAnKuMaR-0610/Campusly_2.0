@@ -58,6 +58,8 @@ export const updateMe: RequestHandler = async (req, res) => {
     branch: z.string().trim().max(30).nullable().transform((v) => (v && v.length > 0 ? v : null)),
     semester: z.number().int().min(1).max(8).nullable(),
     gradYear: z.number().int().min(2020).max(2040).nullable(),
+    campus: z.string().trim().min(2).max(40),
+    themePreference: z.enum(["light", "dark"]),
     emailReminders: z.boolean(),
     clashWarnings: z.boolean(),
   }).partial().parse(req.body);

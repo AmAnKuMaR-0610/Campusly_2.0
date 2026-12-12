@@ -72,6 +72,9 @@ model User {
   gradYear          Int?
   password          String
   role              Role     @default(STUDENT)
+  campus            String   @default("BMSCE")
+  targetPoints      Int      @default(100)
+  themePreference   String   @default("light")
   coordinatorClubId String?
   coordinatorOf     Club?    @relation("ClubCoordinators", fields: [coordinatorClubId], references: [id], onDelete: SetNull)
   emailReminders    Boolean  @default(true)
@@ -145,6 +148,8 @@ model Event {
   club        Club   @relation(fields: [clubId], references: [id])
   organizerId String
   organizer   User   @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  isLiveNow   Boolean @default(false)
+  department  String  @default("")
 
   registrations Registration[]
   bookmarks     Bookmark[]
@@ -160,10 +165,11 @@ model Registration {
   id        String   @id @default(cuid())
   userId    String
   eventId   String
-  usn       String?
-  name      String?
-  teamName  String?
-  createdAt DateTime @default(now())
+  usn             String?
+  name            String?
+  teamName        String?
+  reminderEnabled Boolean  @default(false)
+  createdAt       DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
@@ -231,6 +237,9 @@ model Squad {
 
 model Stall {
   id              String        @id @default(cuid())
+  stallNumber     String        @default("01")
+  festTitle       String        @default("Protocol Week 2027")
+  festDateRange   String        @default("15 – 19 July")
   name            String
   description     String
   category        StallCategory @default(food)
@@ -239,6 +248,8 @@ model Stall {
   priceRange      String
   highlights      String[]      @default([])
   timings         String        @default("10:00 AM - 06:00 PM")
+  queueStatus     String        @default("open")
+  waitTimeMinutes Int           @default(0)
   status          StallStatus   @default(PENDING)
   rejectionReason String?
   imageUrl        String?

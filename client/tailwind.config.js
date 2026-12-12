@@ -4,10 +4,21 @@ export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        display: ['Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
       colors: {
-        canvas: "#F7F6F2",
-        ink: "#2b2622",
-        cream: "#fff8ee",
+        canvas: 'var(--bg)',
+        surface: 'var(--surface)',
+        'surface-secondary': 'var(--surface-secondary)',
+        ink: 'var(--text-primary)',
+        muted: 'var(--text-secondary)',
+        borderc: 'var(--border)',
+        accent: 'var(--accent)',
+        'accent-light': 'var(--accent-light)',
+        cream: '#fff8ee',
         terracotta: {
           DEFAULT: "#c2553a",
           hover: "#a83f26",

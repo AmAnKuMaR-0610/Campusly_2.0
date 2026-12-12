@@ -1,328 +1,444 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
   Search,
-  Users,
-  X,
-  Calendar,
-  MapPin,
   Sparkles,
-  ExternalLink,
+  ArrowRight,
+  Users,
+  Calendar,
+  Terminal,
+  Palette,
+  Video,
+  Drama,
+  Wrench,
+  HeartHandshake,
+  LayoutGrid,
+  X,
+  Star,
+  MapPin,
   Mail,
 } from 'lucide-react';
-import { fetchClubDetail, fetchClubs, getErrorMessage } from '../services/api';
+import { fetchClubDetail, fetchClubsFiltered, getErrorMessage } from '../services/api';
 import type { CampusEvent, Club } from '../types';
 import { getClubTheme } from '../utils/clubThemes';
 
+const CATEGORY_TABS = [
+  { key: 'all', label: 'All Organizations', Icon: LayoutGrid },
+  { key: 'technical', label: 'Technical & Coding', Icon: Terminal },
+  { key: 'arts', label: 'Fine Arts & Music', Icon: Palette },
+  { key: 'media', label: 'Media & Falcons', Icon: Video },
+  { key: 'theatre', label: 'Theatre & Dramatics', Icon: Drama },
+  { key: 'hardware', label: 'Hardware & FSAE', Icon: Wrench },
+  { key: 'social', label: 'Social & Rotaract', Icon: HeartHandshake },
+];
+
+function clubHeaderStyle(category: string) {
+  const c = category.toLowerCase();
+  if (c.includes('technical')) {
+    return {
+      bg: 'bg-indigo-50/90 dark:bg-indigo-950/35',
+      badgeBg: 'bg-indigo-600 text-white',
+      text: 'text-indigo-700 dark:text-indigo-300',
+      Icon: Terminal,
+    };
+  }
+  if (c.includes('cultural') || c.includes('art')) {
+    return {
+      bg: 'bg-orange-50/90 dark:bg-orange-950/35',
+      badgeBg: 'bg-orange-600 text-white',
+      text: 'text-orange-700 dark:text-orange-300',
+      Icon: Palette,
+    };
+  }
+  if (c.includes('media')) {
+    return {
+      bg: 'bg-emerald-50/90 dark:bg-emerald-950/35',
+      badgeBg: 'bg-emerald-600 text-white',
+      text: 'text-emerald-700 dark:text-emerald-300',
+      Icon: Video,
+    };
+  }
+  if (c.includes('theatre')) {
+    return {
+      bg: 'bg-amber-50/90 dark:bg-amber-950/35',
+      badgeBg: 'bg-amber-600 text-white',
+      text: 'text-amber-700 dark:text-amber-300',
+      Icon: Drama,
+    };
+  }
+  if (c.includes('hardware')) {
+    return {
+      bg: 'bg-lime-50/90 dark:bg-lime-950/30',
+      badgeBg: 'bg-lime-600 text-white',
+      text: 'text-lime-700 dark:text-lime-300',
+      Icon: Wrench,
+    };
+  }
+  return {
+    bg: 'bg-purple-50/90 dark:bg-purple-950/35',
+    badgeBg: 'bg-purple-600 text-white',
+    text: 'text-purple-700 dark:text-purple-300',
+    Icon: HeartHandshake,
+  };
+}
+
 export default function ClubsPage() {
-  const [clubs, setClubs] = useState<Club[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-
-  const [activeClub, setActiveClub] = useState<Club | null>(null);
-  const [clubEvents, setClubEvents] = useState<CampusEvent[]>([]);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-
   const navigate = useNavigate();
 
-  const loadClubs = async () => {
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [totalClubs, setTotalClubs] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [search, setSearch] = useState('');
+  const [auditionsOpen, setAuditionsOpen] = useState(false);
+
+  const [selectedClub, setSelectedClub] = useState<Club | null>(null);
+  const [clubEvents, setClubEvents] = useState<CampusEvent[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  const loadClubs = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchClubs();
-      setClubs(data);
+      const res = await fetchClubsFiltered({
+        category: selectedCategory,
+        auditionsOpen,
+        search,
+      });
+      setClubs(res.clubs);
+      setTotalClubs(res.total ?? res.clubs.length);
       setError('');
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory, auditionsOpen, search]);
 
   useEffect(() => {
-    let active = true;
-    fetchClubs()
-      .then((data) => {
-        if (!active) return;
-        setClubs(data);
-        setError('');
-      })
-      .catch((err) => {
-        if (active) setError(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    const t = setTimeout(() => {
+      void loadClubs();
+    }, 150);
+    return () => clearTimeout(t);
+  }, [loadClubs]);
 
-  const openClubDossier = async (club: Club) => {
-    setActiveClub(club);
-    setClubEvents([]);
-    setLoadingDetail(true);
+  useEffect(() => {
+    if (!selectedClub) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedClub(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedClub]);
+
+  const openDossier = async (club: Club) => {
+    setSelectedClub(club);
+    setDetailLoading(true);
     try {
-      const detail = await fetchClubDetail(club.id);
-      setActiveClub(detail.club);
-      setClubEvents(detail.events);
+      const data = await fetchClubDetail(club.id);
+      setSelectedClub(data.club);
+      setClubEvents(data.events);
     } catch {
-      // keep summary club if detail fetch fails
+      setClubEvents([]);
     } finally {
-      setLoadingDetail(false);
+      setDetailLoading(false);
     }
   };
 
-  const categories = useMemo(() => {
-    const unique = Array.from(new Set(clubs.map((c) => c.category)));
-    return ['all', ...unique];
-  }, [clubs]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return clubs.filter((c) => {
-      const matchCat = categoryFilter === 'all' || c.category === categoryFilter;
-      const matchQ =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        c.summary.toLowerCase().includes(q) ||
-        c.department.toLowerCase().includes(q);
-      return matchCat && matchQ;
-    });
-  }, [clubs, categoryFilter, search]);
-
-  const activeTheme = getClubTheme(activeClub?.themeKey);
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 pb-12">
+      {/* Header Row */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-ink dark:text-zinc-100">
-            BMSCE Clubs &amp; Societies
-          </h1>
-          <p className="text-xs text-zinc-500 font-mono mt-1">
-            Official technical wings, motorsports teams, cultural contingents, and themed club dossiers.
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+              Clubs &amp; Societies
+            </h1>
+            <span className="px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-mono font-semibold text-[var(--text-secondary)]">
+              {totalClubs} Active
+            </span>
+          </div>
+          <p className="text-sm text-[var(--text-secondary)] mt-1.5">
+            Browse official chapters, technical wings, cultural contingents &amp; audition dossiers.
           </p>
         </div>
 
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-2.5 text-zinc-500" />
-          <input
-            type="text"
-            placeholder="Filter clubs or departments…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 pr-3 py-2 text-xs font-mono border-[1.5px] border-ink rounded-[6px] bg-white dark:bg-zinc-900 shadow-[2px_2px_0px_#2b2622] w-full sm:w-64 focus:outline-none"
-          />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative">
+            <Search
+              size={14}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search club, dept, tech..."
+              className="pl-9 pr-4 py-2 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] w-56 shadow-[var(--shadow-card)]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setAuditionsOpen((p) => !p)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${
+              auditionsOpen
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-[var(--surface)] text-emerald-700 dark:text-emerald-400 border-[var(--border)] hover:bg-[var(--surface-secondary)]'
+            }`}
+          >
+            <Sparkles size={13} /> Auditions Open
+          </button>
         </div>
       </div>
 
       {/* Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategoryFilter(cat)}
-            className={`px-3.5 py-1.5 rounded-full border-[1.5px] border-ink text-xs font-mono font-bold capitalize transition-all shrink-0 ${
-              categoryFilter === cat
-                ? 'bg-ink text-white shadow-[2px_2px_0px_#2b2622]'
-                : 'bg-white text-ink hover:bg-zinc-100'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div
-              key={n}
-              className="h-48 bg-white dark:bg-zinc-900 border-[1.5px] border-zinc-300 rounded-[6px] animate-pulse p-5"
-            />
-          ))}
-        </div>
-      )}
-
-      {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex items-center justify-between">
-          <span>Could not load clubs: {error}</span>
-          <button onClick={loadClubs} className="underline">
-            Retry
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && filtered.length === 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
-          No clubs match your filter.
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filtered.map((club) => {
-          const theme = getClubTheme(club.themeKey);
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {CATEGORY_TABS.map(({ key, label, Icon }) => {
+          const active = selectedCategory === key;
           return (
-            <div
-              key={club.id}
-              onClick={() => openClubDossier(club)}
-              className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] overflow-hidden flex flex-col justify-between hover:-translate-y-0.5 hover:shadow-[5px_5px_0px_#2b2622] transition-all cursor-pointer"
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSelectedCategory(key)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
+                active
+                  ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                  : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
+              }`}
             >
-              <div>
-                {/* Mini Club-Themed Header Banner */}
-                <div
-                  className={`relative px-4 py-3 text-white border-b-[1.5px] border-ink bg-gradient-to-br ${theme.gradientClass}`}
-                >
-                  <div className="absolute inset-0 pointer-events-none" style={theme.patternStyle} />
-                  <div className="relative z-10 flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-[4px] bg-white/15 border border-white/25">
-                      {club.category}
-                    </span>
-                    <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-[4px] bg-white text-ink border border-ink">
-                      {club.recruitmentStatus}
-                    </span>
-                  </div>
-                  <div className="relative z-10 flex items-center gap-3 mt-3">
-                    <div
-                      className="w-10 h-10 border-[1.5px] border-white/50 rounded-[4px] font-mono font-black text-xs flex items-center justify-center shrink-0 text-white"
-                      style={{ backgroundColor: theme.accentHex }}
-                    >
-                      {club.code}
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-black text-base leading-tight truncate">{club.name}</h3>
-                      <span className="text-[11px] font-mono text-white/80 block truncate">
-                        {club.department}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4">
-                  <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-3">
-                    {club.summary}
-                  </p>
-                </div>
-              </div>
-
-              <div className="px-4 py-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-[11px] font-mono">
-                <span className="text-zinc-500 flex items-center gap-1">
-                  <Users size={12} />
-                  {club.memberCount ?? 40} members • {club._count?.events ?? 0} events
-                </span>
-                <span className="font-bold text-[#c2553a] flex items-center gap-1">
-                  Open Dossier <ArrowRight size={12} />
-                </span>
-              </div>
-            </div>
+              <Icon size={13} />
+              <span>{label}</span>
+            </button>
           );
         })}
       </div>
 
-      {/* Club-Themed Dossier Modal */}
-      {activeClub && (
+      {/* Loading / Error / Empty */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div key={n} className="campus-card h-64 animate-pulse p-5 space-y-3">
+              <div className="h-4 w-1/3 rounded bg-[var(--surface-secondary)]" />
+              <div className="h-10 w-2/3 rounded bg-[var(--surface-secondary)]" />
+              <div className="h-12 w-full rounded bg-[var(--surface-secondary)]" />
+            </div>
+          ))}
+        </div>
+      ) : error ? (
+        <div className="campus-card p-8 text-center space-y-3">
+          <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadClubs()}
+            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      ) : clubs.length === 0 ? (
+        <div className="campus-card p-12 text-center space-y-2">
+          <p className="font-display font-bold text-base">No organizations matched your filter</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Try switching category or disabling the Auditions Open filter.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {clubs.map((club) => {
+            const style = clubHeaderStyle(club.category);
+            const HeaderIcon = style.Icon;
+            const isRecruiting = ['open', 'interviewing'].includes(
+              club.recruitmentStatus.toLowerCase()
+            );
+            const flagships = club.flagshipFests ?? [];
+
+            return (
+              <article
+                key={club.id}
+                onClick={() => void openDossier(club)}
+                className="campus-card overflow-hidden flex flex-col justify-between cursor-pointer group"
+              >
+                {/* Tinted top header */}
+                <div
+                  className={`${style.bg} px-4 py-2.5 flex items-center justify-between border-b border-[var(--border)]/60`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-6 h-6 rounded-full ${style.badgeBg} flex items-center justify-center shrink-0`}
+                    >
+                      <HeaderIcon size={12} />
+                    </span>
+                    <span
+                      className={`text-[11px] font-mono font-bold uppercase tracking-wide truncate ${style.text}`}
+                    >
+                      {club.category}
+                    </span>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                      isRecruiting
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                        : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]'
+                    }`}
+                  >
+                    {isRecruiting && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                    {isRecruiting ? 'Recruiting' : 'Closed'}
+                  </span>
+                </div>
+
+                {/* Body */}
+                <div className="p-4 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] font-mono font-bold text-xs text-[var(--text-primary)] flex items-center justify-center shrink-0">
+                        {club.code}
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="font-display font-bold text-[15px] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate">
+                          {club.name}
+                        </h2>
+                        <p className="text-xs text-[var(--text-secondary)] truncate">
+                          {club.department}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-[var(--text-secondary)] mt-3 line-clamp-2 leading-relaxed">
+                      {club.summary}
+                    </p>
+                  </div>
+
+                  {flagships.length > 0 && (
+                    <div className="mt-3.5 flex flex-wrap gap-x-3 gap-y-1">
+                      {flagships.slice(0, 2).map((fest) => (
+                        <span
+                          key={fest}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-primary)]"
+                        >
+                          <Star size={11} className="text-[var(--accent)] fill-current shrink-0" />
+                          <span className="truncate">{fest}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="px-4 py-3 border-t border-[var(--border)]/70 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                  <div className="flex items-center gap-2">
+                    <Users size={13} />
+                    <span>{club.memberCount ?? 45} Members</span>
+                    <span>•</span>
+                    <span>Est. {club.established ?? 2012}</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label={`Open ${club.name} dossier`}
+                    className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                  >
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Club Dossier Drawer/Modal */}
+      {selectedClub && (
         <div
-          className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setActiveClub(null)}
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelectedClub(null)}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+            className="w-full max-w-2xl max-h-[88vh] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Full Club-Themed Background Banner */}
-            <div
-              className={`relative p-6 text-white border-b-[1.5px] border-ink bg-gradient-to-br ${activeTheme.gradientClass}`}
-            >
-              <div className="absolute inset-0 pointer-events-none" style={activeTheme.patternStyle} />
-              <button
-                type="button"
-                onClick={() => setActiveClub(null)}
-                className="relative z-10 float-right p-1.5 rounded-[4px] border border-ink bg-white text-ink shadow-[2px_2px_0px_#2b2622]"
-              >
-                <X size={15} />
-              </button>
-
-              <div className="relative z-10 flex items-center gap-2 text-[11px] font-mono font-bold uppercase mb-2">
-                <span
-                  className="px-2 py-0.5 rounded-[4px] text-white border border-white/30"
-                  style={{ backgroundColor: activeTheme.accentHex }}
+            {(() => {
+              const theme = getClubTheme(selectedClub.themeKey);
+              return (
+                <div
+                  className={`relative p-6 text-white bg-gradient-to-br ${theme.gradientClass} shrink-0`}
                 >
-                  {activeClub.code}
-                </span>
-                <span className="px-2 py-0.5 rounded-[4px] bg-black/40 border border-white/20">
-                  {activeTheme.label}
-                </span>
-                {activeClub.established && (
-                  <span className="px-2 py-0.5 rounded-[4px] bg-white text-ink">
-                    ESTD. {activeClub.established}
-                  </span>
-                )}
-              </div>
+                  <div
+                    className="absolute inset-0 pointer-events-none opacity-35"
+                    style={theme.patternStyle}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSelectedClub(null)}
+                    aria-label="Close dossier"
+                    className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/35 hover:bg-black/55 flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <X size={15} />
+                  </button>
 
-              <h2 className="relative z-10 text-2xl sm:text-3xl font-black tracking-tight">
-                {activeClub.name}
-              </h2>
-              <p className="relative z-10 text-xs font-mono text-white/85 mt-1">
-                {activeClub.department} • {activeClub.memberCount ?? 40} Active Members
+                  <div className="relative z-10 flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 font-mono font-bold text-sm flex items-center justify-center">
+                      {selectedClub.code}
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                        {selectedClub.category} • {selectedClub.department}
+                      </span>
+                      <h2 className="font-display text-2xl font-extrabold text-white mt-0.5">
+                        {selectedClub.name}
+                      </h2>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="p-6 overflow-y-auto space-y-5 text-sm">
+              <p className="text-[var(--text-secondary)] leading-relaxed">
+                {selectedClub.about || selectedClub.summary}
               </p>
-            </div>
 
-            <div className="p-6 overflow-y-auto space-y-5 text-xs">
-              <div>
-                <h4 className="font-mono font-bold uppercase text-zinc-500 mb-1">About the Club</h4>
-                <p className="text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed">
-                  {activeClub.about || activeClub.summary}
-                </p>
-              </div>
-
-              {/* Contacts */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono">
-                {activeClub.leadCoordinator?.name && (
-                  <div className="p-3 border border-zinc-200 dark:border-zinc-700 rounded-[4px] bg-canvas dark:bg-zinc-800">
-                    <span className="text-[10px] font-bold uppercase text-zinc-500 block">
-                      Lead Coordinator
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {selectedClub.leadCoordinator?.name && (
+                  <div className="p-3.5 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] space-y-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                      Student Lead
                     </span>
-                    <strong className="block text-xs mt-0.5">{activeClub.leadCoordinator.name}</strong>
-                    <span className="text-[11px] text-zinc-500 block">
-                      {activeClub.leadCoordinator.role}
-                    </span>
-                    <span className="text-[11px] text-[#c2553a] flex items-center gap-1 mt-1">
-                      <Mail size={11} /> {activeClub.leadCoordinator.contact}
-                    </span>
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      {selectedClub.leadCoordinator.name}
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1">
+                      <Mail size={12} /> {selectedClub.leadCoordinator.contact}
+                    </p>
                   </div>
                 )}
-
-                {activeClub.facultyAdvisor?.name && (
-                  <div className="p-3 border border-zinc-200 dark:border-zinc-700 rounded-[4px] bg-canvas dark:bg-zinc-800">
-                    <span className="text-[10px] font-bold uppercase text-zinc-500 block">
+                {selectedClub.facultyAdvisor?.name && (
+                  <div className="p-3.5 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] space-y-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
                       Faculty Advisor
                     </span>
-                    <strong className="block text-xs mt-0.5">{activeClub.facultyAdvisor.name}</strong>
-                    <span className="text-[11px] text-zinc-500 block">
-                      {activeClub.facultyAdvisor.designation}
-                    </span>
-                    <span className="text-[11px] text-indigo-700 dark:text-indigo-300 flex items-center gap-1 mt-1">
-                      <Mail size={11} /> {activeClub.facultyAdvisor.email}
-                    </span>
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      {selectedClub.facultyAdvisor.name}
+                    </p>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      {selectedClub.facultyAdvisor.designation}
+                    </p>
                   </div>
                 )}
               </div>
 
-              {activeClub.openRoles && activeClub.openRoles.length > 0 && (
+              {selectedClub.openRoles && selectedClub.openRoles.length > 0 && (
                 <div>
-                  <h4 className="font-mono font-bold uppercase text-zinc-500 mb-2 flex items-center gap-1">
-                    <Sparkles size={12} className="text-[#c2553a]" /> Open Induction Tracks
-                  </h4>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeClub.openRoles.map((role, i) => (
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
+                    Open Roles &amp; Wings
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedClub.openRoles.map((role) => (
                       <span
-                        key={i}
-                        className="font-mono px-2.5 py-1 border border-ink rounded-[4px] bg-amber-50 text-amber-950 font-semibold"
+                        key={role}
+                        className="px-3 py-1 rounded-full bg-[var(--accent-light)] text-[var(--accent)] text-xs font-medium"
                       >
                         {role}
                       </span>
@@ -331,60 +447,55 @@ export default function ClubsPage() {
                 </div>
               )}
 
-              {/* Upcoming Club Events */}
               <div>
-                <h4 className="font-mono font-bold uppercase text-zinc-500 mb-2">
-                  Approved Club Events ({clubEvents.length})
-                </h4>
-                {loadingDetail ? (
-                  <div className="text-xs font-mono text-zinc-500 py-2">Loading events…</div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Upcoming Club Sessions
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/dashboard?club=${selectedClub.id}`)}
+                    className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    Filter in Events Feed →
+                  </button>
+                </div>
+
+                {detailLoading ? (
+                  <p className="text-xs text-[var(--text-secondary)]">Loading sessions...</p>
                 ) : clubEvents.length === 0 ? (
-                  <div className="text-xs font-mono text-zinc-500 py-2">
-                    No approved events scheduled currently.
-                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    No upcoming approved sessions currently scheduled.
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     {clubEvents.map((ev) => (
                       <div
                         key={ev.id}
-                        className="p-3 border border-ink rounded-[4px] bg-canvas dark:bg-zinc-800 flex items-center justify-between gap-3"
+                        className="p-3 rounded-[14px] border border-[var(--border)] bg-[var(--surface-secondary)]/50 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <strong className="text-sm block truncate">{ev.title}</strong>
-                          <span className="font-mono text-[11px] text-zinc-500 flex items-center gap-2 mt-0.5">
-                            <Calendar size={11} /> {ev.date} • <MapPin size={11} /> {ev.venue}
-                          </span>
+                          <p className="font-semibold text-xs text-[var(--text-primary)] truncate">
+                            {ev.title}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-2 mt-0.5">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar size={11} /> {ev.displayDate.month} {ev.displayDate.day} •{' '}
+                              {ev.time.split(' - ')[0]}
+                            </span>
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <MapPin size={11} /> {ev.venue}
+                            </span>
+                          </p>
                         </div>
-                        <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 shrink-0">
-                          +{ev.points} pts
+                        <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                          +{ev.points} Pts
                         </span>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
-
-            <div className="px-6 py-3.5 bg-zinc-50 dark:bg-zinc-800/70 border-t border-zinc-200 dark:border-zinc-700 flex items-center justify-between">
-              <div className="flex flex-wrap gap-2 text-[11px] font-mono text-zinc-500">
-                {activeClub.socialLinks &&
-                  Object.entries(activeClub.socialLinks).map(([k, v]) => (
-                    <span key={k} className="flex items-center gap-1">
-                      <ExternalLink size={11} /> {v}
-                    </span>
-                  ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const id = activeClub.id;
-                  setActiveClub(null);
-                  navigate(`/dashboard?club=${id}`);
-                }}
-                className="px-4 py-2 bg-[#c2553a] hover:bg-[#a83f26] text-white font-mono text-xs font-bold rounded-[6px] border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622] flex items-center gap-1.5"
-              >
-                View in Events Feed <ArrowRight size={13} />
-              </button>
             </div>
           </div>
         </div>

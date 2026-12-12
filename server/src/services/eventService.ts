@@ -16,18 +16,53 @@ const loadRows = (where: object, take?: number, skip?: number) =>
 
 export function serializeEvent(
   e: EventRow,
-  ctx: { registered: Set<string>; bookmarked: Set<string> }
+  ctx: {
+    registered: Set<string>;
+    bookmarked: Set<string>;
+    userPoints?: number;
+    registeredEvents?: Array<{ id: string; title: string; startTime: Date; endTime: Date }>;
+  }
 ) {
   const seatsLeft = Math.max(0, e.totalSeats - e._count.registrations);
   const effectivePoints = e.approvedPoints ?? e.points;
+  const userPoints = ctx.userPoints ?? 0;
+
+  let clashWith: { id: string; title: string; overlapMinutes: number } | null = null;
+  if (ctx.registeredEvents && ctx.registeredEvents.length > 0) {
+    const isSelfRegistered = ctx.registered.has(e.id);
+    const overlapping = ctx.registeredEvents.find(
+      (other) =>
+        other.id !== e.id &&
+        other.startTime < e.endTime &&
+        other.endTime > e.startTime &&
+        (!isSelfRegistered ||
+          other.startTime.getTime() < e.startTime.getTime() ||
+          (other.startTime.getTime() === e.startTime.getTime() && other.id < e.id))
+    );
+    if (overlapping) {
+      clashWith = {
+        id: overlapping.id,
+        title: overlapping.title,
+        overlapMinutes: Math.round(
+          (Math.min(overlapping.endTime.getTime(), e.endTime.getTime()) -
+            Math.max(overlapping.startTime.getTime(), e.startTime.getTime())) /
+            60000
+        ),
+      };
+    }
+  }
+
   return {
     id: e.id,
     title: e.title,
     club: e.club.name,
+    clubCode: e.club.code,
+    department: e.department || e.club.department,
     clubId: e.clubId,
     organizerId: e.organizerId,
     category: e.category,
     status: e.status,
+    isLiveNow: e.isLiveNow,
     proposedPoints: e.proposedPoints,
     approvedPoints: e.approvedPoints,
     rejectionReason: e.rejectionReason,
@@ -38,6 +73,8 @@ export function serializeEvent(
     endTimeIso: toLocalIso(e.endTime),
     venue: e.venue,
     points: effectivePoints,
+    projectedPoints: userPoints + effectivePoints,
+    clashWith,
     seatsLeft,
     totalSeats: e.totalSeats,
     registeredCount: e._count.registrations,
@@ -62,14 +99,36 @@ export function serializeEvent(
 }
 
 async function userContext(userId: string | undefined, eventIds: string[]) {
-  if (!userId || eventIds.length === 0) {
-    return { registered: new Set<string>(), bookmarked: new Set<string>() };
+  if (!userId) {
+    return {
+      registered: new Set<string>(),
+      bookmarked: new Set<string>(),
+      userPoints: 0,
+      registeredEvents: [],
+    };
   }
-  const [regs, marks] = await Promise.all([
-    prisma.registration.findMany({ where: { userId, eventId: { in: eventIds } }, select: { eventId: true } }),
-    prisma.bookmark.findMany({ where: { userId, eventId: { in: eventIds } }, select: { eventId: true } }),
+  const [regs, marks, ptsAgg] = await Promise.all([
+    prisma.registration.findMany({
+      where: { userId },
+      select: {
+        eventId: true,
+        event: { select: { id: true, title: true, startTime: true, endTime: true } },
+      },
+    }),
+    eventIds.length > 0
+      ? prisma.bookmark.findMany({ where: { userId, eventId: { in: eventIds } }, select: { eventId: true } })
+      : Promise.resolve([]),
+    prisma.activity.aggregate({
+      where: { userId, status: { in: ["verified", "pending"] } },
+      _sum: { points: true },
+    }),
   ]);
-  return { registered: new Set(regs.map((r) => r.eventId)), bookmarked: new Set(marks.map((m) => m.eventId)) };
+  return {
+    registered: new Set(regs.map((r) => r.eventId)),
+    bookmarked: new Set(marks.map((m) => m.eventId)),
+    userPoints: ptsAgg._sum.points ?? 0,
+    registeredEvents: regs.map((r) => r.event),
+  };
 }
 
 /* ---------- queries ---------- */
@@ -77,6 +136,7 @@ async function userContext(userId: string | undefined, eventIds: string[]) {
 export const listQuery = z.object({
   category: z.string().optional(),
   q: z.string().trim().optional(),
+  search: z.string().trim().optional(),
   hasSeats: z.enum(["true", "false"]).optional(),
   highPoints: z.enum(["true", "false"]).optional(),
   saved: z.enum(["true", "false"]).optional(),
@@ -89,21 +149,24 @@ export const listQuery = z.object({
 
 export async function listEvents(query: z.infer<typeof listQuery>, userId?: string) {
   const where: any = { status: "APPROVED" };
+  const searchTerm = query.search || query.q;
   if (query.category && query.category !== "all") where.category = query.category;
   if (query.clubId) where.clubId = query.clubId;
-  if (query.highPoints === "true") where.points = { gte: 12 };
+  if (query.highPoints === "true") {
+    where.AND = [...(where.AND ?? []), { OR: [{ approvedPoints: { gte: 12 } }, { approvedPoints: null, points: { gte: 12 } }] }];
+  }
   if (query.from || query.to) {
     where.startTime = {
       ...(query.from ? { gte: parseIst(query.from) } : {}),
       ...(query.to ? { lte: parseIst(query.to) } : {}),
     };
   }
-  if (query.q) {
+  if (searchTerm) {
     where.OR = [
-      { title: { contains: query.q, mode: "insensitive" } },
-      { shortDesc: { contains: query.q, mode: "insensitive" } },
-      { venue: { contains: query.q, mode: "insensitive" } },
-      { club: { name: { contains: query.q, mode: "insensitive" } } },
+      { title: { contains: searchTerm, mode: "insensitive" } },
+      { shortDesc: { contains: searchTerm, mode: "insensitive" } },
+      { venue: { contains: searchTerm, mode: "insensitive" } },
+      { club: { name: { contains: searchTerm, mode: "insensitive" } } },
     ];
   }
   if (query.saved === "true") {
@@ -264,6 +327,11 @@ export async function unregisterFromEvent(userId: string, eventId: string) {
 }
 
 /* ---------- bookmarks ---------- */
+
+export async function toggleBookmark(userId: string, eventId: string) {
+  const existing = await prisma.bookmark.findUnique({ where: { userId_eventId: { userId, eventId } } });
+  return setBookmark(userId, eventId, !existing);
+}
 
 export async function setBookmark(userId: string, eventId: string, on: boolean) {
   if (on) {

@@ -18,8 +18,12 @@ const clubBody = z.object({
   bgStyle: z.string().trim().default("from-slate-900 via-indigo-950 to-slate-900"),
 });
 
-export const list: RequestHandler = async (_req, res) => {
-  const clubs = await prisma.club.findMany({
+export const list: RequestHandler = async (req, res) => {
+  const q = typeof req.query.search === "string" ? req.query.search.trim() : typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const category = typeof req.query.category === "string" ? req.query.category.trim().toLowerCase() : "all";
+  const auditionsOpen = req.query.auditionsOpen === "true";
+
+  const rows = await prisma.club.findMany({
     orderBy: { name: "asc" },
     include: {
       _count: {
@@ -27,7 +31,29 @@ export const list: RequestHandler = async (_req, res) => {
       },
     },
   });
-  res.json({ clubs });
+
+  const filtered = rows.filter((c) => {
+    if (auditionsOpen && !["open", "interviewing"].includes(c.recruitmentStatus.toLowerCase())) {
+      return false;
+    }
+    if (category && category !== "all") {
+      const catText = `${c.category} ${c.name} ${c.summary}`.toLowerCase();
+      if (category === "technical" && !c.category.toLowerCase().includes("technical")) return false;
+      else if (category === "arts" && !c.category.toLowerCase().includes("cultural") && !c.category.toLowerCase().includes("art")) return false;
+      else if (category === "media" && !c.category.toLowerCase().includes("media")) return false;
+      else if (category === "theatre" && !c.category.toLowerCase().includes("theatre")) return false;
+      else if (category === "hardware" && !c.category.toLowerCase().includes("hardware")) return false;
+      else if (category === "social" && !c.category.toLowerCase().includes("social")) return false;
+      else if (!["technical", "arts", "media", "theatre", "hardware", "social"].includes(category) && !catText.includes(category)) return false;
+    }
+    if (q) {
+      const hay = `${c.name} ${c.code} ${c.department} ${c.category} ${c.summary} ${c.flagshipFests.join(" ")}`.toLowerCase();
+      if (!hay.includes(q.toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  res.json({ clubs: filtered, total: rows.length });
 };
 
 export const get: RequestHandler = async (req, res) => {

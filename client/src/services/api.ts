@@ -16,6 +16,7 @@ import type {
   ReminderItem,
   SquadCategory,
   SquadListing,
+  UnifiedSearchResult,
 } from '../types';
 
 export const TOKEN_KEY = 'campusly_token';
@@ -105,6 +106,8 @@ export interface UpdateProfileInput {
   branch?: string | null;
   semester?: number | null;
   gradYear?: number | null;
+  campus?: string;
+  themePreference?: 'light' | 'dark';
   emailReminders?: boolean;
   clashWarnings?: boolean;
 }
@@ -213,8 +216,23 @@ export const unregisterFromEvent = (id: string) => api.delete(`/events/${id}/reg
 export const setBookmark = (id: string, on: boolean) =>
   on ? api.put(`/events/${id}/bookmark`) : api.delete(`/events/${id}/bookmark`);
 
+export const toggleBookmarkApi = (id: string) => api.post(`/events/${id}/bookmark`);
+
 /* ---- Clubs ---- */
-export const fetchClubs = async (): Promise<Club[]> => (await api.get('/clubs')).data.clubs;
+export const fetchClubsFiltered = async (filters?: {
+  category?: string;
+  auditionsOpen?: boolean;
+  search?: string;
+}): Promise<{ clubs: Club[]; total?: number }> => {
+  const params: Record<string, string> = {};
+  if (filters?.category && filters.category !== 'all') params.category = filters.category;
+  if (filters?.auditionsOpen) params.auditionsOpen = 'true';
+  if (filters?.search?.trim()) params.search = filters.search.trim();
+  const data = (await api.get('/clubs', { params })).data;
+  return Array.isArray(data) ? { clubs: data } : data;
+};
+
+export const fetchClubs = async (): Promise<Club[]> => (await fetchClubsFiltered()).clubs;
 
 export const fetchClubDetail = async (
   id: string
@@ -222,7 +240,15 @@ export const fetchClubDetail = async (
 
 /* ---- Calendar ---- */
 export const fetchMyCalendar = async (): Promise<CalendarData> =>
-  (await api.get('/calendar/my')).data;
+  (await api.get('/calendar')).data;
+
+export const resolveCalendarClashApi = async (keepEventId: string, dropEventId: string) =>
+  (await api.post('/calendar/resolve-clash', { keepEventId, dropEventId })).data;
+
+export const toggleCalendarReminderApi = async (
+  eventId: string
+): Promise<{ eventId: string; reminderEnabled: boolean }> =>
+  (await api.post(`/calendar/${eventId}/reminder`)).data;
 
 export const downloadCalendarIcs = async (): Promise<void> => {
   const res = await api.get('/calendar/export.ics', { responseType: 'blob' });
@@ -280,6 +306,27 @@ export const deleteActivityApi = async (id: string): Promise<void> => {
   await api.delete(`/activities/${id}`);
 };
 
+export const uploadCertificateApi = async (body: {
+  title: string;
+  category: string;
+  role: string;
+  date: string;
+  points: number;
+  proofFile?: File | null;
+}) => {
+  const form = new FormData();
+  form.append('title', body.title);
+  form.append('category', body.category);
+  form.append('role', body.role);
+  form.append('date', body.date);
+  form.append('points', String(body.points));
+  if (body.proofFile) form.append('proof', body.proofFile);
+  return (await api.post('/portfolio/certificates', form)).data.activity;
+};
+
+export const unifiedSearchApi = async (q: string): Promise<UnifiedSearchResult> =>
+  (await api.get('/search', { params: { q } })).data;
+
 /* ---- Stalls ---- */
 export const fetchStallsPaginated = async (filters?: {
   q?: string;
@@ -288,7 +335,15 @@ export const fetchStallsPaginated = async (filters?: {
   eventId?: string;
   page?: number;
   limit?: number;
-}): Promise<{ stalls: CampusStall[]; total: number; page: number; totalPages: number }> => {
+}): Promise<{
+  fest?: { title: string; dateRange: string };
+  stalls: CampusStall[];
+  total: number;
+  allTotal?: number;
+  zoneCounts?: Record<string, number>;
+  page: number;
+  totalPages: number;
+}> => {
   const params: Record<string, string> = {};
   if (filters?.q?.trim()) params.q = filters.q.trim();
   if (filters?.category && filters.category !== 'all') params.category = filters.category;

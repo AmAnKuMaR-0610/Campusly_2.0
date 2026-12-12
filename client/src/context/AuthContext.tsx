@@ -21,15 +21,30 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const THEME_KEY = 'campusly_theme';
+
+function applyThemeClass(pref?: string | null) {
+  const stored = pref || localStorage.getItem(THEME_KEY) || 'light';
+  document.documentElement.classList.toggle('dark', stored === 'dark');
+  if (pref) localStorage.setItem(THEME_KEY, pref);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(!!localStorage.getItem(TOKEN_KEY));
 
   useEffect(() => {
+    applyThemeClass(localStorage.getItem(THEME_KEY));
+  }, []);
+
+  useEffect(() => {
     if (!localStorage.getItem(TOKEN_KEY)) return;
     api
       .get('/auth/me')
-      .then((res) => setUser(res.data.user))
+      .then((res) => {
+        setUser(res.data.user);
+        applyThemeClass(res.data.user?.themePreference);
+      })
       .catch(() => localStorage.removeItem(TOKEN_KEY))
       .finally(() => setLoading(false));
   }, []);
@@ -44,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await api.post('/auth/login', { email, password });
     localStorage.setItem(TOKEN_KEY, res.data.token);
     setUser(res.data.user);
+    applyThemeClass(res.data.user?.themePreference);
     return res.data.user as AuthUser;
   }, []);
 
@@ -51,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const res = await registerUserApi(input);
     localStorage.setItem(TOKEN_KEY, res.token);
     setUser(res.user);
+    applyThemeClass(res.user?.themePreference);
     return res.user;
   }, []);
 
@@ -62,10 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     const res = await api.get('/auth/me');
     setUser(res.data.user);
+    applyThemeClass(res.data.user?.themePreference);
   }, []);
 
   const setUserState = useCallback((nextUser: AuthUser) => {
     setUser(nextUser);
+    applyThemeClass(nextUser.themePreference);
   }, []);
 
   const value = useMemo(

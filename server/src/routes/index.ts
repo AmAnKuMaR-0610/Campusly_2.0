@@ -11,11 +11,13 @@ import * as rem from "../controllers/reminderController";
 import * as squad from "../controllers/squadController";
 import * as stall from "../controllers/stallController";
 import * as proctor from "../controllers/proctorController";
+import * as searchCtrl from "../controllers/searchController";
 
 const r = Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
 r.get("/health", (_req, res) => res.json({ status: "ok" }));
+r.get("/search", optionalAuth, searchCtrl.unifiedSearch);
 
 // Auth
 r.post("/auth/register", authLimiter, auth.register);
@@ -39,6 +41,7 @@ r.post("/events/:id/complete", requireAuth, coordinator, ev.complete);
 r.post("/events/:id/register", requireAuth, ev.register);
 r.delete("/events/:id/register", requireAuth, ev.unregister);
 r.put("/events/:id/bookmark", requireAuth, ev.bookmark);
+r.post("/events/:id/bookmark", requireAuth, ev.toggleBookmark);
 r.delete("/events/:id/bookmark", requireAuth, ev.unbookmark);
 
 // Clubs
@@ -48,11 +51,15 @@ r.post("/clubs", requireAuth, requireRole("PROCTOR"), club.create);
 r.put("/clubs/:id", requireAuth, requireRole("PROCTOR"), club.update);
 
 // Calendar
+r.get("/calendar", requireAuth, cal.mine);
 r.get("/calendar/my", requireAuth, cal.mine);
+r.post("/calendar/resolve-clash", requireAuth, cal.resolveClash);
+r.post("/calendar/:id/reminder", requireAuth, cal.toggleReminder);
 r.get("/calendar/export.ics", requireAuth, cal.exportIcs);
 
 // Portfolio / activity points
 r.get("/portfolio", requireAuth, act.portfolio);
+r.post("/portfolio/certificates", requireAuth, uploadCertificateMiddleware, act.submit);
 r.post("/activities", requireAuth, uploadCertificateMiddleware, act.submit);
 r.get("/activities/:id/proof", requireAuth, act.getProof);
 r.delete("/activities/:id", requireAuth, act.remove);

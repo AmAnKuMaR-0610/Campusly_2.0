@@ -6,15 +6,19 @@ import { uploadPublicImage } from "../services/storageService";
 
 const listQuery = z.object({
   q: z.string().trim().optional(),
+  search: z.string().trim().optional(),
   category: z.string().optional(),
   zone: z.string().optional(),
   eventId: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(40),
+  limit: z.coerce.number().int().min(1).max(100).default(60),
 });
 
 const stallDto = (s: {
   id: string;
+  stallNumber: string;
+  festTitle: string;
+  festDateRange: string;
   name: string;
   description: string;
   category: string;
@@ -23,6 +27,8 @@ const stallDto = (s: {
   priceRange: string;
   highlights: string[];
   timings: string;
+  queueStatus: string;
+  waitTimeMinutes: number;
   status: string;
   rejectionReason: string | null;
   imageUrl: string | null;
@@ -35,6 +41,9 @@ const stallDto = (s: {
   event?: { id: string; title: string } | null;
 }) => ({
   id: s.id,
+  stallNumber: s.stallNumber,
+  festTitle: s.festTitle,
+  festDateRange: s.festDateRange,
   name: s.name,
   description: s.description,
   category: s.category,
@@ -43,6 +52,8 @@ const stallDto = (s: {
   priceRange: s.priceRange,
   highlights: s.highlights,
   timings: s.timings,
+  queueStatus: s.queueStatus,
+  waitTimeMinutes: s.waitTimeMinutes,
   status: s.status,
   rejectionReason: s.rejectionReason,
   imageUrl: s.imageUrl,
@@ -57,25 +68,13 @@ const stallDto = (s: {
 
 export const list: RequestHandler = async (req, res) => {
   const q = listQuery.parse(req.query);
-  const where: any = { status: "APPROVED" };
-  if (q.category && q.category !== "all") where.category = q.category;
-  if (q.zone && q.zone !== "all") where.zone = q.zone;
-  if (q.eventId && q.eventId !== "all") where.eventId = q.eventId;
-  if (q.q) {
-    where.OR = [
-      { name: { contains: q.q, mode: "insensitive" } },
-      { description: { contains: q.q, mode: "insensitive" } },
-      { exactSpot: { contains: q.q, mode: "insensitive" } },
-      { zone: { contains: q.q, mode: "insensitive" } },
-    ];
-  }
+  const searchTerm = (q.search || q.q || "").toLowerCase();
+  const baseWhere: any = { status: "APPROVED" };
+  if (q.eventId && q.eventId !== "all") baseWhere.eventId = q.eventId;
 
-  const total = await prisma.stall.count({ where });
-  const rows = await prisma.stall.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: q.limit,
-    skip: (q.page - 1) * q.limit,
+  const allApproved = await prisma.stall.findMany({
+    where: baseWhere,
+    orderBy: [{ stallNumber: "asc" }, { createdAt: "desc" }],
     include: {
       club: { select: { id: true, name: true, code: true } },
       owner: { select: { id: true, name: true, email: true } },
@@ -83,9 +82,34 @@ export const list: RequestHandler = async (req, res) => {
     },
   });
 
+  const zoneCounts: Record<string, number> = {};
+  for (const s of allApproved) {
+    zoneCounts[s.zone] = (zoneCounts[s.zone] ?? 0) + 1;
+  }
+
+  const filtered = allApproved.filter((s) => {
+    if (q.category && q.category !== "all" && s.category !== q.category) return false;
+    if (q.zone && q.zone !== "all" && s.zone !== q.zone) return false;
+    if (searchTerm) {
+      const hay = `${s.name} ${s.description} ${s.zone} ${s.exactSpot} ${s.highlights.join(" ")}`.toLowerCase();
+      if (!hay.includes(searchTerm)) return false;
+    }
+    return true;
+  });
+
+  const total = filtered.length;
+  const start = (q.page - 1) * q.limit;
+  const paged = filtered.slice(start, start + q.limit);
+  const fest = allApproved[0]
+    ? { title: allApproved[0].festTitle, dateRange: allApproved[0].festDateRange }
+    : { title: "Protocol Week 2027", dateRange: "15 – 19 July" };
+
   res.json({
-    stalls: rows.map(stallDto),
+    fest,
+    stalls: paged.map(stallDto),
     total,
+    allTotal: allApproved.length,
+    zoneCounts,
     page: q.page,
     limit: q.limit,
     totalPages: Math.max(1, Math.ceil(total / q.limit)),
@@ -150,8 +174,12 @@ export const create: RequestHandler = async (req, res) => {
     imageUrl = uploaded.url;
   }
 
+  const approvedCount = await prisma.stall.count();
+  const nextNumber = String(approvedCount + 1).padStart(2, "0");
+
   const created = await prisma.stall.create({
     data: {
+      stallNumber: nextNumber,
       name: b.name,
       description: b.description,
       category: b.category,

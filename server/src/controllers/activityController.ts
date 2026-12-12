@@ -6,6 +6,37 @@ import { toDateOnly } from "../utils/time";
 import { REQUIRED_POINTS } from "../services/userService";
 import { resolvePrivateCertificate, uploadPrivateCertificate } from "../services/storageService";
 
+const SAMPLE_THEMES: Record<string, { bg1: string; bg2: string; badge: string; label: string }> = {
+  "sample://technical": { bg1: "#1E1B4B", bg2: "#4F46E5", badge: "Technical", label: "CERTIFICATE OF ACHIEVEMENT" },
+  "sample://social": { bg1: "#064E3B", bg2: "#059669", badge: "Social Outreach", label: "COMMUNITY SERVICE CITATION" },
+  "sample://cultural": { bg1: "#7C2D12", bg2: "#EA580C", badge: "Cultural", label: "CULTURAL MERIT DIPLOMA" },
+  "sample://hardware": { bg1: "#1E293B", bg2: "#0284C7", badge: "Hardware", label: "ENGINEERING DESIGN MERIT" },
+};
+
+function renderSampleCertSvg(key: string, title: string, category: string, points: number, dateStr: string) {
+  const t = SAMPLE_THEMES[key] ?? SAMPLE_THEMES["sample://technical"];
+  const safeTitle = title.replace(/[<>&"]/g, "");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${t.bg1}"/>
+      <stop offset="100%" stop-color="${t.bg2}"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="520" rx="24" fill="url(#bg)"/>
+  <rect x="24" y="24" width="752" height="472" rx="18" fill="#FFFCF8" fill-opacity="0.96"/>
+  <rect x="44" y="44" width="712" height="432" rx="12" fill="none" stroke="${t.bg2}" stroke-opacity="0.25" stroke-width="2"/>
+  <text x="400" y="106" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="4" fill="${t.bg2}">${t.label}</text>
+  <text x="400" y="155" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#77717A">BMS College of Engineering, Bengaluru</text>
+  <text x="400" y="232" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="800" fill="#29252A">${safeTitle}</text>
+  <text x="400" y="274" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#57534E">Awarded +${points} AICTE Activity Points • ${category}</text>
+  <line x1="200" y1="336" x2="600" y2="336" stroke="#EAE0D7" stroke-width="2"/>
+  <text x="240" y="388" text-anchor="middle" font-family="monospace" font-size="14" fill="#77717A">DATE: ${dateStr}</text>
+  <text x="560" y="388" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#29976B">VERIFIED SEAL • CAMPUSLY</text>
+</svg>`;
+}
+
 const dto = (a: {
   id: string;
   title: string;
@@ -27,31 +58,54 @@ const dto = (a: {
   status: a.status,
   hasProof: Boolean(a.proofUrl),
   proofMime: a.proofMime,
+  fileUrl: a.proofUrl ? `/api/activities/${a.id}/proof?raw=1` : null,
   rejectionReason: a.rejectionReason,
 });
 
 /** Everything the Portfolio page shows */
 export const portfolio: RequestHandler = async (req, res) => {
-  const rows = await prisma.activity.findMany({
-    where: { userId: req.user!.id },
-    orderBy: { date: "desc" },
-  });
+  const [user, rows] = await Promise.all([
+    prisma.user.findUnique({ where: { id: req.user!.id }, select: { targetPoints: true } }),
+    prisma.activity.findMany({
+      where: { userId: req.user!.id },
+      orderBy: { date: "desc" },
+    }),
+  ]);
+  const target = user?.targetPoints ?? REQUIRED_POINTS;
   const verified = rows.filter((r) => r.status === "verified");
+  const pending = rows.filter((r) => r.status === "pending");
   const byCategory: Record<string, number> = {};
   for (const r of verified) byCategory[r.category] = (byCategory[r.category] ?? 0) + r.points;
   const totalPoints = verified.reduce((s, r) => s + r.points, 0);
+  const pendingPoints = pending.reduce((s, r) => s + r.points, 0);
+  const certificates = rows.filter((r) => Boolean(r.proofUrl)).map(dto);
+
   res.json({
     activities: rows.map(dto),
     totalPoints,
-    pendingPoints: rows.filter((r) => r.status === "pending").reduce((s, r) => s + r.points, 0),
-    requiredPoints: REQUIRED_POINTS,
-    pointsToGo: Math.max(0, REQUIRED_POINTS - totalPoints),
+    verifiedPoints: totalPoints,
+    pendingPoints,
+    requiredPoints: target,
+    pointsToGo: Math.max(0, target - totalPoints),
     byCategory,
+    verifiedCount: verified.length,
+    pendingCount: pending.length,
+    certificatesCount: certificates.length,
+    certificates,
+    domainHealth: Object.keys(byCategory).length >= 2 ? "healthy" : "needs_balance",
+    semesterPace: "~15 pts / semester pace",
   });
 };
 
 /** Student self-submits an off-platform activity with optional proof file (PDF/image <= 5 MB) */
 export const submit: RequestHandler = async (req, res) => {
+  const rawBody = {
+    title: req.body?.title || req.body?.eventName,
+    category: req.body?.category || req.body?.domain,
+    role: req.body?.role || "Participant",
+    date: req.body?.date,
+    points: req.body?.points ?? 10,
+  };
   const b = z
     .object({
       title: z.string().trim().min(3).max(150),
@@ -60,7 +114,7 @@ export const submit: RequestHandler = async (req, res) => {
       date: z.string().min(8),
       points: z.coerce.number().int().min(1).max(50),
     })
-    .parse(req.body);
+    .parse(rawBody);
 
   const parsedDate = new Date(b.date);
   if (isNaN(parsedDate.getTime())) throw new HttpError(400, "Invalid activity date");
@@ -95,6 +149,20 @@ export const getProof: RequestHandler = async (req, res) => {
   if (!act || !act.proofUrl) throw new HttpError(404, "Proof document not found");
   if (act.userId !== req.user!.id && req.user!.role !== "PROCTOR") {
     throw new HttpError(403, "Only the owner or a proctor can view this proof");
+  }
+
+  if (act.proofUrl.startsWith("sample://")) {
+    const svg = renderSampleCertSvg(act.proofUrl, act.title, act.category, act.points, toDateOnly(act.date));
+    if (req.query.raw === "1") {
+      res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+      res.setHeader("Content-Disposition", `inline; filename="${act.id}.svg"`);
+      return res.send(svg);
+    }
+    return res.json({
+      url: `/api/activities/${act.id}/proof?raw=1`,
+      mime: "image/svg+xml",
+      isApiStream: true,
+    });
   }
 
   const resolved = await resolvePrivateCertificate(act.proofUrl);

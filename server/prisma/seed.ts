@@ -148,6 +148,7 @@ async function main() {
     const row = await prisma.event.create({
       data: {
         title: e.title,
+        department: e.club.split("//")[1]?.trim() || "",
         category: e.category,
         shortDesc: e.shortDesc,
         fullDesc: e.fullDesc,
@@ -157,6 +158,7 @@ async function main() {
         points: e.points,
         proposedPoints: e.points,
         approvedPoints: e.points,
+        isLiveNow: Boolean(e.isLiveNow),
         status: "APPROVED",
         totalSeats: e.totalSeats,
         eligibility: e.eligibility,
@@ -269,16 +271,18 @@ async function main() {
     },
   });
 
-  // 5. Registrations & Bookmarks
+  // 5. Registrations & Bookmarks (include intentional Oct 24 overlap for Rahul so clash detection works out of the box)
   const hackId = eventIds.get("evt-1")!;
+  const utsavId = eventIds.get("evt-2")!;
   await prisma.registration.create({ data: { userId: rahul.id, eventId: hackId, usn: rahul.usn, name: rahul.name } });
+  await prisma.registration.create({ data: { userId: rahul.id, eventId: utsavId, usn: rahul.usn, name: rahul.name } });
   await prisma.registration.create({ data: { userId: ananya.id, eventId: eventIds.get("evt-12")!, usn: ananya.usn, name: ananya.name } });
   await prisma.registration.create({ data: { userId: karthik.id, eventId: hackId, usn: karthik.usn, name: karthik.name } });
   for (const id of ["evt-1", "evt-3"]) {
     await prisma.bookmark.create({ data: { userId: rahul.id, eventId: eventIds.get(id)! } });
   }
 
-  // 6. Activities (verified, pending, rejected)
+  // 6. Activities (verified = 32 pts, pending = 10 pts -> 42 pts logged, 4 certificates uploaded)
   for (const a of MOCK_ACTIVITIES) {
     await prisma.activity.create({
       data: {
@@ -288,22 +292,12 @@ async function main() {
         date: ist(`${a.date}T00:00:00`),
         points: a.points,
         status: a.status,
-        role: a.id === "act-2" ? "Lead" : "Participant",
+        role: a.role,
+        proofUrl: a.proofUrl,
+        proofMime: a.proofMime,
       },
     });
   }
-  await prisma.activity.create({
-    data: {
-      userId: rahul.id,
-      title: "Unverified External Coding Contest",
-      category: "Technical",
-      role: "Participant",
-      date: ist("2026-10-10T00:00:00"),
-      points: 10,
-      status: "rejected",
-      rejectionReason: "Uploaded proof screenshot did not include participant name or USN.",
-    },
-  });
   await prisma.activity.create({
     data: {
       userId: ananya.id,
@@ -339,6 +333,7 @@ async function main() {
     const ownerId = s.ownerRole === "COORDINATOR" && clubId ? clubCoords.get(clubId)! : rahul.id;
     await prisma.stall.create({
       data: {
+        stallNumber: s.stallNumber,
         name: s.name,
         description: s.description,
         category: s.category,
@@ -347,6 +342,8 @@ async function main() {
         priceRange: s.priceRange,
         highlights: s.highlights,
         timings: s.timings,
+        queueStatus: s.queueStatus,
+        waitTimeMinutes: s.waitTimeMinutes,
         status: s.status,
         clubId,
         ownerId,

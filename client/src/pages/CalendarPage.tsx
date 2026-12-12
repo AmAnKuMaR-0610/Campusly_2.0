@@ -1,58 +1,107 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  Calendar as CalendarIcon,
-  Download,
   Clock,
-  MapPin,
   AlertTriangle,
-  Trash2,
-  Compass,
+  CheckCircle2,
+  Download,
+  Bell,
+  BellRing,
+  MapPin,
+  ArrowRight,
+  X,
 } from 'lucide-react';
 import {
   downloadCalendarIcs,
   fetchMyCalendar,
   getErrorMessage,
-  unregisterFromEvent,
+  resolveCalendarClashApi,
+  toggleCalendarReminderApi,
 } from '../services/api';
-import type { CalendarConflict, CampusEvent } from '../types';
+import type { CalendarData, CalendarTimelineItem } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useDashboard } from '../context/DashboardContext';
-import ConfirmModal from '../components/ConfirmModal';
+
+function slotHeaderTint(item: CalendarTimelineItem) {
+  if (item.slotStatus === 'overlap') {
+    return {
+      barBg: 'bg-orange-50/90 dark:bg-[#2a1d17]',
+      clubText: 'text-orange-700 dark:text-orange-300',
+      dotColor: 'bg-amber-500 ring-amber-500/20',
+      pillClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+      pillLabel: '⚠ Overlap Detected',
+    };
+  }
+  if (item.slotStatus === 'saved') {
+    return {
+      barBg: 'bg-lime-50/90 dark:bg-lime-950/30',
+      clubText: 'text-lime-700 dark:text-lime-300',
+      dotColor: 'bg-[var(--accent)] ring-[var(--accent)]/20',
+      pillClass:
+        'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]',
+      pillLabel: 'Saved Session',
+    };
+  }
+  if (item.slotStatus === 'attended') {
+    return {
+      barBg: 'bg-emerald-50/90 dark:bg-emerald-950/30',
+      clubText: 'text-emerald-700 dark:text-emerald-300',
+      dotColor: 'bg-emerald-500 ring-emerald-500/20',
+      pillClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+      pillLabel: '✓ Attended',
+    };
+  }
+  return {
+    barBg: 'bg-indigo-50/90 dark:bg-indigo-950/35',
+    clubText: 'text-indigo-700 dark:text-indigo-300',
+    dotColor: 'bg-indigo-600 ring-indigo-500/20',
+    pillClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    pillLabel: '✓ Confirmed Slot',
+  };
+}
 
 export default function CalendarPage() {
-  const [events, setEvents] = useState<CampusEvent[]>([]);
-  const [conflicts, setConflicts] = useState<CalendarConflict[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [exporting, setExporting] = useState(false);
-  const [cancelTarget, setCancelTarget] = useState<CampusEvent | null>(null);
-  const [cancelling, setCancelling] = useState(false);
-
   const { showToast } = useToast();
   const { refreshCounts } = useDashboard();
+
+  const [data, setData] = useState<CalendarData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'past' | 'clashes'>('all');
+  const [exporting, setExporting] = useState(false);
+
+  const [clashModal, setClashModal] = useState<{
+    keepEventId: string;
+    keepTitle: string;
+    dropEventId: string;
+    dropTitle: string;
+    overlapLabel: string;
+  } | null>(null);
+  const [resolving, setResolving] = useState(false);
+
+  const fetchCalendarData = useCallback(async () => {
+    const res = await fetchMyCalendar();
+    return res;
+  }, []);
 
   const loadCalendar = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await fetchMyCalendar();
-      setEvents(data.events);
-      setConflicts(data.conflicts);
+      const res = await fetchCalendarData();
+      setData(res);
       setError('');
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchCalendarData]);
 
   useEffect(() => {
     let active = true;
-    fetchMyCalendar()
-      .then((data) => {
+    fetchCalendarData()
+      .then((res) => {
         if (!active) return;
-        setEvents(data.events);
-        setConflicts(data.conflicts);
+        setData(res);
         setError('');
       })
       .catch((err) => {
@@ -64,42 +113,30 @@ export default function CalendarPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [fetchCalendarData]);
 
-  const groupedByDate = useMemo(() => {
-    const map = new Map<string, CampusEvent[]>();
-    for (const ev of events) {
-      const list = map.get(ev.date) ?? [];
-      list.push(ev);
-      map.set(ev.date, list);
-    }
-    return Array.from(map.entries());
-  }, [events]);
+  const timeline = useMemo(() => data?.timeline ?? [], [data]);
+  const pastAttended = useMemo(() => data?.pastAttended ?? [], [data]);
+  const clashesList = useMemo(
+    () => timeline.filter((t) => t.slotStatus === 'overlap'),
+    [timeline]
+  );
+  const upcomingRegisteredCount = data?.count ?? 0;
 
-  const conflictMap = useMemo(() => {
-    const map = new Map<string, Array<{ withTitle: string; overlapMinutes: number }>>();
-    for (const c of conflicts) {
-      const evA = events.find((e) => e.id === c.a);
-      const evB = events.find((e) => e.id === c.b);
-      if (evA && evB) {
-        map.set(evA.id, [
-          ...(map.get(evA.id) ?? []),
-          { withTitle: evB.title, overlapMinutes: c.overlapMinutes },
-        ]);
-        map.set(evB.id, [
-          ...(map.get(evB.id) ?? []),
-          { withTitle: evA.title, overlapMinutes: c.overlapMinutes },
-        ]);
-      }
+  const displayedItems = useMemo(() => {
+    if (activeTab === 'upcoming') {
+      return timeline.filter((t) => t.slotStatus === 'confirmed' || t.slotStatus === 'overlap');
     }
-    return map;
-  }, [conflicts, events]);
+    if (activeTab === 'past') return pastAttended;
+    if (activeTab === 'clashes') return clashesList;
+    return timeline;
+  }, [activeTab, timeline, pastAttended, clashesList]);
 
   const handleExport = async () => {
     setExporting(true);
     try {
       await downloadCalendarIcs();
-      showToast('Downloaded campusly-schedule.ics', 'success');
+      showToast('Calendar exported as campusly-schedule.ics', 'success');
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
     } finally {
@@ -107,200 +144,445 @@ export default function CalendarPage() {
     }
   };
 
-  const handleConfirmUnregister = async () => {
-    if (!cancelTarget) return;
-    setCancelling(true);
+  const handleToggleReminder = async (item: CalendarTimelineItem) => {
+    if (!item.eventId) return;
+    if (item.slotStatus === 'saved') {
+      showToast('Register for this saved session first to enable reminders', 'info');
+      return;
+    }
     try {
-      await unregisterFromEvent(cancelTarget.id);
-      showToast(`Removed "${cancelTarget.title}" from your schedule`, 'info');
-      setCancelTarget(null);
-      await loadCalendar();
-      refreshCounts().catch(() => {});
+      const res = await toggleCalendarReminderApi(item.eventId);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              timeline: prev.timeline.map((t) =>
+                t.eventId === item.eventId ? { ...t, reminderEnabled: res.reminderEnabled } : t
+              ),
+            }
+          : prev
+      );
+      showToast(
+        res.reminderEnabled ? 'Reminder enabled for this session' : 'Reminder turned off',
+        'success'
+      );
+      await refreshCounts();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
-    } finally {
-      setCancelling(false);
     }
   };
 
-  const formatDateHeading = (isoDate: string) => {
-    const d = new Date(`${isoDate}T00:00:00+05:30`);
-    return d
-      .toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric',
-        timeZone: 'Asia/Kolkata',
-      })
-      .toUpperCase();
+  const openClashResolverFor = (item?: CalendarTimelineItem) => {
+    if (item && item.overlapWith && item.eventId) {
+      setClashModal({
+        keepEventId: item.overlapWith.eventId,
+        keepTitle: item.overlapWith.title,
+        dropEventId: item.eventId,
+        dropTitle: item.title,
+        overlapLabel: item.overlapWith.overlapLabel,
+      });
+      return;
+    }
+    const first = data?.kpi?.firstConflict;
+    if (first) {
+      setClashModal({
+        keepEventId: first.a,
+        keepTitle: first.aTitle || 'First event',
+        dropEventId: first.b,
+        dropTitle: first.bTitle || 'Conflicting event',
+        overlapLabel: first.overlapLabel || `${first.overlapMinutes}m`,
+      });
+    }
   };
 
+  const handleConfirmResolve = async (chosenKeepId: string, chosenDropId: string) => {
+    setResolving(true);
+    try {
+      await resolveCalendarClashApi(chosenKeepId, chosenDropId);
+      showToast('Schedule conflict resolved cleanly', 'success');
+      setClashModal(null);
+      await Promise.all([loadCalendar(), refreshCounts()]);
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const kpi = data?.kpi;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-12">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-ink dark:text-zinc-100">
-            My Schedule & Calendar
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            My Schedule &amp; Timeline
           </h1>
-          <p className="text-xs text-zinc-500 font-mono mt-1">
-            Personal timetable of registered events and automated clash detection.
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Visual timetable of registered events, schedule overlaps, and attended history.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={handleExport}
-          disabled={exporting || events.length === 0}
-          className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] px-4 py-2 font-mono text-xs font-bold flex items-center gap-2 hover:bg-zinc-50 active:translate-x-0.5 active:translate-y-0.5 disabled:opacity-50"
+          onClick={() => void handleExport()}
+          disabled={exporting}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors shadow-[var(--shadow-card)] self-start sm:self-auto whitespace-nowrap shrink-0"
         >
-          <Download size={14} /> {exporting ? 'Exporting…' : 'Export Calendar (.ics)'}
+          <Download size={14} />
+          {exporting ? 'Exporting...' : 'Export to GCal (.ics)'}
         </button>
       </div>
 
-      {conflicts.length > 0 && (
-        <div className="p-4 bg-amber-50 border-[1.5px] border-amber-500 rounded-[6px] shadow-[2px_2px_0px_#D97706] flex items-start gap-3 text-xs font-mono text-amber-950">
-          <AlertTriangle size={16} className="text-amber-700 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold block">
-              {conflicts.length} Schedule Conflict{conflicts.length > 1 ? 's' : ''} Detected
-            </span>
-            <span className="text-[11px] text-amber-800">
-              You have overlapping registered sessions. Cancel one slot if you cannot attend both.
-            </span>
-          </div>
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="campus-card h-36 animate-pulse p-5" />
+          ))}
         </div>
-      )}
-
-      {loading && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-zinc-300 rounded-[6px] h-64 animate-pulse p-6" />
-      )}
-
-      {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
-          <span>Could not load schedule: {error}</span>
-          <button onClick={loadCalendar} className="underline">
+      ) : error ? (
+        <div className="campus-card p-8 text-center space-y-3">
+          <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadCalendar()}
+            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+          >
             Retry
           </button>
         </div>
-      )}
+      ) : (
+        <>
+          {/* 3 KPI Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* 1. Next Up On Campus */}
+            <div className="campus-card p-5 flex flex-col justify-between">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
+                  <Clock size={12} /> Next Up On Campus
+                </span>
+                {kpi?.nextEvent ? (
+                  <>
+                    <h2 className="font-display font-bold text-base text-[var(--text-primary)] mt-2 truncate">
+                      {kpi.nextEvent.title}
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">
+                      {kpi.nextEvent.dayName}, {kpi.nextEvent.displayDate.month}{' '}
+                      {kpi.nextEvent.displayDate.day} • {kpi.nextEvent.startTime} @{' '}
+                      {kpi.nextEvent.venue.split(',')[0]}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-[var(--text-secondary)] mt-2">
+                    No upcoming confirmed sessions yet.
+                  </p>
+                )}
+              </div>
+              {kpi?.nextEvent && (
+                <p className="mt-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  ● {kpi.nextEvent.seatLabel}
+                </p>
+              )}
+            </div>
 
-      {!loading && !error && events.length === 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-10 text-center space-y-3">
-          <CalendarIcon size={28} className="mx-auto text-zinc-400" />
-          <h3 className="font-bold text-base text-ink dark:text-zinc-100">
-            Your calendar is empty
-          </h3>
-          <p className="text-xs font-mono text-zinc-500 max-w-md mx-auto">
-            Register for campus events from the feed to build your schedule and export it to Google
-            Calendar or Apple Calendar.
-          </p>
-          <Link
-            to="/dashboard"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#c2553a] text-white font-mono text-xs font-bold rounded-[6px] border-[1.5px] border-ink shadow-[2px_2px_0px_#2b2622]"
-          >
-            <Compass size={14} /> Browse Events
-          </Link>
-        </div>
-      )}
-
-      {!loading && !error && events.length > 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-6">
-          <div className="flex items-center justify-between gap-2 font-mono text-xs font-bold mb-6 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-            <span className="flex items-center gap-2">
-              <CalendarIcon size={16} />
-              <span>REGISTERED SCHEDULE ({events.length} EVENTS)</span>
-            </span>
-            <span className="text-zinc-500">IST (Asia/Kolkata)</span>
-          </div>
-
-          <div className="space-y-6">
-            {groupedByDate.map(([dateKey, dayEvents]) => (
-              <div key={dateKey}>
-                <div className="inline-block bg-ink text-white font-mono text-xs font-bold px-3 py-1 rounded-[4px] shadow-[2px_2px_0px_#2b2622] mb-3">
-                  {formatDateHeading(dateKey)}
+            {/* 2. Schedule Overlaps */}
+            <div
+              className={`campus-card p-5 flex flex-col justify-between ${
+                (kpi?.conflictCount ?? 0) > 0
+                  ? 'border-amber-500/45 bg-amber-50/30 dark:bg-amber-950/15'
+                  : ''
+              }`}
+            >
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    <AlertTriangle size={12} className="shrink-0" /> Schedule Overlaps
+                  </span>
+                  {(kpi?.conflictCount ?? 0) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                      Action Required
+                    </span>
+                  )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {dayEvents.map((ev) => {
-                    const evConflicts = conflictMap.get(ev.id) ?? [];
-                    const hasConflict = evConflicts.length > 0;
-                    return (
+                {(kpi?.conflictCount ?? 0) > 0 && kpi?.firstConflict ? (
+                  <>
+                    <h2 className="font-display font-bold text-base text-amber-800 dark:text-amber-300 mt-2">
+                      {kpi.conflictCount} Conflict{kpi.conflictCount > 1 ? 's' : ''} Detected
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2">
+                      {kpi.firstConflict.bTitle} overlaps with {kpi.firstConflict.aTitle} by{' '}
+                      {kpi.firstConflict.overlapLabel}.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="font-display font-bold text-base text-emerald-700 dark:text-emerald-400 mt-2">
+                      0 Conflicts Detected
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">
+                      All confirmed time slots are clash-free.
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {(kpi?.conflictCount ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => openClashResolverFor()}
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline self-start"
+                >
+                  Resolve Conflict <ArrowRight size={13} />
+                </button>
+              )}
+            </div>
+
+            {/* 3. Completed Participation */}
+            <div className="campus-card p-5 flex flex-col justify-between">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 size={12} /> Completed Participation
+                </span>
+                <h2 className="font-display font-bold text-base text-[var(--text-primary)] mt-2">
+                  {kpi?.completedCount ?? 0} Events Attended
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  {kpi?.loggedPoints ?? 0} AICTE activity points already logged
+                </p>
+              </div>
+              <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 size={13} />
+                {kpi?.allVerified
+                  ? 'All certificates verified in portfolio'
+                  : 'Track verification inside Portfolio'}
+              </p>
+            </div>
+          </div>
+
+          {/* Filter Tabs + Semester Tag */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              {[
+                { key: 'all', label: `All Timeline (${timeline.length})` },
+                { key: 'upcoming', label: `Upcoming (${upcomingRegisteredCount})` },
+                { key: 'past', label: `Past Attended (${pastAttended.length})` },
+                { key: 'clashes', label: `Clashes (${clashesList.length})` },
+              ].map((t) => {
+                const active = activeTab === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setActiveTab(t.key as typeof activeTab)}
+                    className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
+                      active
+                        ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                        : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Autonomous Odd Semester 2026
+            </span>
+          </div>
+
+          {/* Vertical Timeline Feed */}
+          {displayedItems.length === 0 ? (
+            <div className="campus-card p-12 text-center space-y-2">
+              <p className="font-display font-bold text-base">Nothing in this timeline view</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Register for or bookmark events from the Events Feed to populate your schedule.
+              </p>
+            </div>
+          ) : (
+            <div className="relative pl-6 sm:pl-8 space-y-5 before:content-[''] before:absolute before:left-[9px] sm:before:left-[11px] before:top-4 before:bottom-4 before:w-[2px] before:bg-[var(--border)]">
+              {displayedItems.map((item) => {
+                const tint = slotHeaderTint(item);
+                const headerTitle = `${item.club.toUpperCase()} // ${item.department.toUpperCase()} • ${item.dayName}`;
+
+                return (
+                  <div key={`${item.slotStatus}-${item.id}`} className="relative">
+                    {/* Timeline Rail Dot */}
+                    <span
+                      className={`absolute -left-[22px] sm:-left-[27px] top-4 w-3 h-3 rounded-full ring-4 ${tint.dotColor}`}
+                    />
+
+                    <article className="campus-card overflow-hidden">
+                      {/* Header Strip */}
                       <div
-                        key={ev.id}
-                        className={`p-4 border-[1.5px] rounded-[4px] shadow-[2px_2px_0px_#2b2622] ${
-                          hasConflict
-                            ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/20'
-                            : 'border-ink bg-[#EFF2FE]/40 dark:bg-zinc-800/60'
-                        }`}
+                        className={`${tint.barBg} px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/60`}
                       >
-                        <div className="flex justify-between items-start gap-2 mb-2">
-                          {hasConflict ? (
-                            <span className="font-mono text-[10px] font-bold uppercase bg-amber-300 text-ink border border-ink px-1.5 py-0.5 rounded flex items-center gap-1">
-                              <AlertTriangle size={10} /> Conflict Detected
+                        <span
+                          className={`text-[11px] font-mono font-bold tracking-wide truncate ${tint.clubText}`}
+                        >
+                          {headerTitle}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${tint.pillClass}`}
+                        >
+                          {tint.pillLabel}
+                        </span>
+                      </div>
+
+                      {/* Card Content */}
+                      <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5 min-w-0">
+                          <div className="w-12 h-13 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex flex-col items-center justify-center shrink-0 py-1.5">
+                            <span className="text-[10px] font-mono font-semibold text-[var(--text-secondary)] uppercase leading-none">
+                              {item.displayDate.month}
                             </span>
-                          ) : (
-                            <span className="font-mono text-[10px] font-bold uppercase bg-white dark:bg-zinc-900 border border-ink px-1.5 py-0.5 rounded">
-                              Confirmed Slot
+                            <span className="text-lg font-display font-bold text-[var(--text-primary)] leading-tight mt-0.5">
+                              {item.displayDate.day}
                             </span>
-                          )}
-                          <span className="font-mono text-xs font-bold flex items-center gap-1 shrink-0">
-                            <Clock size={12} /> {ev.time}
-                          </span>
+                          </div>
+
+                          <div className="min-w-0 space-y-1.5">
+                            <h3 className="font-display font-bold text-base text-[var(--text-primary)] truncate">
+                              {item.title}
+                            </h3>
+
+                            {item.overlapWith && (
+                              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-medium">
+                                <AlertTriangle size={13} className="shrink-0" />
+                                <span>
+                                  Overlaps by {item.overlapWith.overlapLabel} with{' '}
+                                  {item.overlapWith.title}
+                                </span>
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock size={12} /> {item.time}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin size={12} /> {item.venue}
+                              </span>
+                            </div>
+                          </div>
                         </div>
 
-                        <h3 className="font-bold text-base text-ink dark:text-zinc-100">
-                          {ev.title}
-                        </h3>
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400 flex items-center gap-1 mt-1">
-                          <MapPin size={12} /> {ev.venue} • {ev.club}
-                        </p>
-
-                        {hasConflict && (
-                          <div className="mt-2 space-y-0.5">
-                            {evConflicts.map((c, idx) => (
-                              <span
-                                key={idx}
-                                className="block text-[11px] font-mono text-amber-800 dark:text-amber-300 font-medium"
-                              >
-                                ⚠ Overlaps by {c.overlapMinutes}m with {c.withTitle}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="mt-3 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-700 flex items-center justify-between text-[11px] font-mono">
-                          <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                            +{ev.points} AICTE Pts
+                        <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                          <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                            +{item.points} Pts
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => setCancelTarget(ev)}
-                            className="text-rose-600 hover:underline font-bold flex items-center gap-1"
-                          >
-                            <Trash2 size={12} /> Unregister
-                          </button>
+
+                          {item.slotStatus === 'overlap' ? (
+                            <button
+                              type="button"
+                              onClick={() => openClashResolverFor(item)}
+                              className="px-4 py-2 rounded-full bg-[#D99A36] hover:opacity-90 text-white text-xs font-semibold shadow-xs transition-opacity"
+                            >
+                              Resolve Clash
+                            </button>
+                          ) : item.slotStatus !== 'attended' ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleReminder(item)}
+                              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs font-semibold transition-colors ${
+                                item.reminderEnabled
+                                  ? 'bg-[var(--accent-light)] border-[var(--accent)]/40 text-[var(--accent)]'
+                                  : 'bg-[var(--surface)] border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]'
+                              }`}
+                            >
+                              {item.reminderEnabled ? (
+                                <>
+                                  <BellRing size={13} /> Reminder Set
+                                </>
+                              ) : (
+                                <>
+                                  <Bell size={13} /> Set Reminder
+                                </>
+                              )}
+                            </button>
+                          ) : null}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </article>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Clash Resolution Modal */}
+      {clashModal && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setClashModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-mono font-bold uppercase text-amber-600">
+                  Resolve Schedule Clash ({clashModal.overlapLabel})
+                </span>
+                <h2 className="font-display text-lg font-bold mt-0.5">
+                  Choose Which Session to Keep
+                </h2>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => setClashModal(null)}
+                className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <p className="text-xs text-[var(--text-secondary)]">
+              Keeping one event automatically drops your conflicting seat in the other so your
+              calendar stays clean.
+            </p>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={resolving}
+                onClick={() =>
+                  void handleConfirmResolve(clashModal.keepEventId, clashModal.dropEventId)
+                }
+                className="w-full text-left p-3.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-secondary)] hover:border-[var(--accent)] transition-colors"
+              >
+                <span className="text-[10px] font-mono font-bold text-emerald-600 uppercase">
+                  Option A — Keep
+                </span>
+                <p className="font-semibold text-sm text-[var(--text-primary)] mt-0.5">
+                  {clashModal.keepTitle}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                disabled={resolving}
+                onClick={() =>
+                  void handleConfirmResolve(clashModal.dropEventId, clashModal.keepEventId)
+                }
+                className="w-full text-left p-3.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-secondary)] hover:border-[var(--accent)] transition-colors"
+              >
+                <span className="text-[10px] font-mono font-bold text-amber-600 uppercase">
+                  Option B — Keep Instead
+                </span>
+                <p className="font-semibold text-sm text-[var(--text-primary)] mt-0.5">
+                  {clashModal.dropTitle}
+                </p>
+              </button>
+            </div>
           </div>
         </div>
       )}
-
-      <ConfirmModal
-        isOpen={!!cancelTarget}
-        title="Cancel Registration"
-        description={`Remove "${cancelTarget?.title}" from your registered schedule?`}
-        confirmLabel="Cancel Slot"
-        variant="danger"
-        loading={cancelling}
-        onConfirm={handleConfirmUnregister}
-        onCancel={() => setCancelTarget(null)}
-      />
     </div>
   );
 }

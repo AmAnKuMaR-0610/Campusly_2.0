@@ -25,6 +25,9 @@ export const unregister: RequestHandler = async (req, res) =>
 export const bookmark: RequestHandler = async (req, res) =>
   res.json(await svc.setBookmark(req.user!.id, req.params.id as string, true));
 
+export const toggleBookmark: RequestHandler = async (req, res) =>
+  res.json(await svc.toggleBookmark(req.user!.id, req.params.id as string));
+
 export const unbookmark: RequestHandler = async (req, res) =>
   res.json(await svc.setBookmark(req.user!.id, req.params.id as string, false));
 

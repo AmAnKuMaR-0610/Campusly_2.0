@@ -8,9 +8,20 @@ import { errorHandler } from "./middleware/errorHandler";
 import { LOCAL_POSTERS_DIR } from "./services/storageService";
 
 const origins = env.CLIENT_URL.split(",").map((s) => s.trim()).filter(Boolean);
+const isDevOrigin = (origin?: string) =>
+  !origin ||
+  origins.includes(origin) ||
+  (process.env.NODE_ENV !== "production" && /^https?:\/\/(localhost|127\.0\.0\.1):517\d$/.test(origin));
+
 const app = express();
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({ origin: origins, credentials: false, exposedHeaders: ["Content-Disposition"] }));
+app.use(
+  cors({
+    origin: (origin, cb) => cb(null, isDevOrigin(origin)),
+    credentials: false,
+    exposedHeaders: ["Content-Disposition"],
+  })
+);
 app.use(express.json({ limit: "100kb" }));
 
 // Public posters static fallback when Supabase Storage env vars are not configured

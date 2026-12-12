@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Store,
-  MapPin,
   Search,
+  MapPin,
   Clock,
+  Utensils,
+  Sparkles,
+  Palette,
+  ShoppingBag,
+  LayoutGrid,
+  ArrowRight,
   Plus,
   X,
-  UploadCloud,
+  Cookie,
+  Pizza,
+  Coffee,
   Trash2,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import {
   applyStallApi,
@@ -18,12 +23,17 @@ import {
   fetchMyStalls,
   fetchStallsPaginated,
   getErrorMessage,
-  resolveAssetUrl,
 } from '../services/api';
 import type { CampusEvent, CampusStall, StallCategory } from '../types';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import ConfirmModal from '../components/ConfirmModal';
+
+const CATEGORY_TABS: Array<{ key: string; label: string; Icon: typeof LayoutGrid }> = [
+  { key: 'all', label: 'All Stalls', Icon: LayoutGrid },
+  { key: 'food', label: 'Food & Bakery', Icon: Utensils },
+  { key: 'fragrance', label: 'Perfumes', Icon: Sparkles },
+  { key: 'posters', label: 'Posters & Art', Icon: Palette },
+  { key: 'accessories', label: 'Accessories', Icon: ShoppingBag },
+];
 
 const ZONES = [
   'Opposite to Indoor Stadium',
@@ -31,134 +41,152 @@ const ZONES = [
   'Near PJ Block',
 ];
 
+function categoryVisual(category: StallCategory, index: number) {
+  switch (category) {
+    case 'food': {
+      const icons = [Cookie, Pizza, Coffee];
+      const colors = [
+        'bg-amber-400 text-amber-950',
+        'bg-rose-500 text-white',
+        'bg-orange-500 text-white',
+      ];
+      return {
+        label: 'FOOD & BAKERY',
+        headerBg: 'bg-orange-50/90 dark:bg-[#2a1d17]',
+        headerText: 'text-orange-700 dark:text-orange-300',
+        TileIcon: icons[index % icons.length],
+        tileClass: colors[index % colors.length],
+      };
+    }
+    case 'fragrance':
+      return {
+        label: 'PERFUMES',
+        headerBg: 'bg-purple-50/90 dark:bg-purple-950/35',
+        headerText: 'text-purple-700 dark:text-purple-300',
+        TileIcon: Sparkles,
+        tileClass: 'bg-purple-500 text-white',
+      };
+    case 'posters':
+      return {
+        label: 'POSTERS & ART',
+        headerBg: 'bg-sky-50/90 dark:bg-sky-950/35',
+        headerText: 'text-sky-700 dark:text-sky-300',
+        TileIcon: Palette,
+        tileClass: 'bg-sky-500 text-white',
+      };
+    default:
+      return {
+        label: 'ACCESSORIES',
+        headerBg: 'bg-emerald-50/90 dark:bg-emerald-950/35',
+        headerText: 'text-emerald-700 dark:text-emerald-300',
+        TileIcon: ShoppingBag,
+        tileClass: 'bg-emerald-600 text-white',
+      };
+  }
+}
+
 export default function StallsPage() {
-  const { user } = useAuth();
   const { showToast } = useToast();
 
+  const [festMeta, setFestMeta] = useState({ title: 'Protocol Week 2027', dateRange: '15 – 19 July' });
   const [stalls, setStalls] = useState<CampusStall[]>([]);
+  const [allTotal, setAllTotal] = useState(0);
+  const [zoneCounts, setZoneCounts] = useState<Record<string, number>>({});
   const [myStalls, setMyStalls] = useState<CampusStall[]>([]);
   const [events, setEvents] = useState<CampusEvent[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedZone, setSelectedZone] = useState('all');
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<string>('all');
-  const [zone, setZone] = useState<string>('all');
-  const [eventId, setEventId] = useState<string>('all');
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
 
-  // Apply modal
-  const [showApply, setShowApply] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [formCategory, setFormCategory] = useState<StallCategory>('food');
-  const [formZone, setFormZone] = useState(ZONES[0]);
-  const [exactSpot, setExactSpot] = useState('');
-  const [priceRange, setPriceRange] = useState('₹50 – ₹200');
-  const [highlights, setHighlights] = useState('');
-  const [timings, setTimings] = useState('10:00 AM – 06:00 PM');
-  const [formEventId, setFormEventId] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [selectedStall, setSelectedStall] = useState<CampusStall | null>(null);
+  const [isApplyOpen, setIsApplyOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [deleteTarget, setDeleteTarget] = useState<CampusStall | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    description: '',
+    category: 'food',
+    zone: 'Opposite to Indoor Stadium',
+    exactSpot: '',
+    priceRange: '₹60 – ₹180',
+    highlights: '',
+    timings: '10:30 AM – 06:30 PM',
+    eventId: '',
+  });
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const isProctor = user?.role === 'PROCTOR';
-
-  const loadAll = useCallback(async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [stallRes, mineRows, evtRows] = await Promise.all([
-        fetchStallsPaginated({ q: search, category, zone, eventId, page, limit: 18 }),
-        isProctor ? Promise.resolve([] as CampusStall[]) : fetchMyStalls(),
-        fetchEvents({ limit: 50 }),
+      const [res, mine, evs] = await Promise.all([
+        fetchStallsPaginated({
+          category: selectedCategory,
+          zone: selectedZone,
+          q: search,
+          limit: 60,
+        }),
+        fetchMyStalls().catch(() => []),
+        fetchEvents({ limit: 30 }).catch(() => []),
       ]);
-      setStalls(stallRes.stalls);
-      setTotalPages(stallRes.totalPages);
-      setMyStalls(mineRows);
-      setEvents(evtRows);
+      if (res.fest) setFestMeta(res.fest);
+      setStalls(res.stalls);
+      setAllTotal(res.allTotal ?? res.total);
+      setZoneCounts(res.zoneCounts ?? {});
+      setMyStalls(mine);
+      setEvents(evs);
       setError('');
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [search, category, zone, eventId, page, isProctor]);
+  }, [selectedCategory, selectedZone, search]);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      fetchStallsPaginated({ q: search, category, zone, eventId, page, limit: 18 }),
-      isProctor ? Promise.resolve([] as CampusStall[]) : fetchMyStalls(),
-      fetchEvents({ limit: 50 }),
-    ])
-      .then(([stallRes, mineRows, evtRows]) => {
-        if (!active) return;
-        setStalls(stallRes.stalls);
-        setTotalPages(stallRes.totalPages);
-        setMyStalls(mineRows);
-        setEvents(evtRows);
-        setError('');
-      })
-      .catch((err) => {
-        if (active) setError(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [search, category, zone, eventId, page, isProctor]);
+    const t = setTimeout(() => {
+      void loadData();
+    }, 150);
+    return () => clearTimeout(t);
+  }, [loadData]);
 
   const groupedByZone = useMemo(() => {
     const map = new Map<string, CampusStall[]>();
     for (const s of stalls) {
-      map.set(s.zone, [...(map.get(s.zone) ?? []), s]);
+      const list = map.get(s.zone) ?? [];
+      list.push(s);
+      map.set(s.zone, list);
     }
     return Array.from(map.entries());
   }, [stalls]);
-
-  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    if (!f) {
-      setImageFile(null);
-      return;
-    }
-    if (f.size > 2 * 1024 * 1024) {
-      showToast('Stall image must be 2 MB or smaller', 'error');
-      e.target.value = '';
-      return;
-    }
-    setImageFile(f);
-  };
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       await applyStallApi({
-        name: name.trim(),
-        description: description.trim(),
-        category: formCategory,
-        zone: formZone,
-        exactSpot: exactSpot.trim(),
-        priceRange: priceRange.trim(),
-        highlights,
-        timings: timings.trim(),
-        eventId: formEventId || undefined,
+        ...form,
+        eventId: form.eventId || undefined,
         imageFile,
       });
-      showToast('Stall application submitted for proctor approval!', 'success');
-      setShowApply(false);
-      setName('');
-      setDescription('');
-      setExactSpot('');
-      setHighlights('');
+      showToast('Stall application submitted for Proctor approval', 'success');
+      setIsApplyOpen(false);
+      setForm({
+        name: '',
+        description: '',
+        category: 'food',
+        zone: 'Opposite to Indoor Stadium',
+        exactSpot: '',
+        priceRange: '₹60 – ₹180',
+        highlights: '',
+        timings: '10:30 AM – 06:30 PM',
+        eventId: '',
+      });
       setImageFile(null);
-      await loadAll();
+      await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
     } finally {
@@ -166,363 +194,457 @@ export default function StallsPage() {
     }
   };
 
-  const handleDeleteStall = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
+  const handleWithdraw = async (id: string) => {
     try {
-      await deleteStallApi(deleteTarget.id);
-      showToast('Stall application removed', 'info');
-      setDeleteTarget(null);
-      await loadAll();
+      await deleteStallApi(id);
+      showToast('Stall application withdrawn', 'info');
+      await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
-    } finally {
-      setDeleting(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-ink dark:text-zinc-100 flex items-center gap-2">
-            <Store size={22} className="text-[#c2553a]" /> Fest &amp; Campus Stalls
+    <div className="space-y-6 pb-12">
+      {/* Hero Banner */}
+      <section className="relative flex flex-col md:flex-row md:items-center justify-between gap-6 pt-1">
+        <div className="space-y-2.5 max-w-xl z-10">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="px-3 py-0.5 rounded-full bg-[var(--accent)] text-white text-[11px] font-mono font-bold uppercase tracking-wider">
+              FEST
+            </span>
+            <span className="px-3 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)]">
+              📅 {festMeta.dateRange}
+            </span>
+          </div>
+
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            {festMeta.title}
           </h1>
-          <p className="text-xs text-zinc-500 font-mono mt-1">
-            Approved food counters, merch pop-ups, posters, and student entrepreneur booths.
+          <p className="text-sm text-[var(--text-secondary)]">
+            Explore food, merch, perfumes &amp; pop-up stalls across campus!
           </p>
         </div>
 
-        {!isProctor && (
+        <div className="flex items-center gap-4 shrink-0">
           <button
             type="button"
-            onClick={() => setShowApply(true)}
-            className="bg-[#c2553a] hover:bg-[#a83f26] text-white font-mono text-xs font-bold px-4 py-2.5 rounded-[6px] border-[1.5px] border-ink shadow-[3px_3px_0px_#2b2622] flex items-center gap-1.5 self-start sm:self-auto"
+            onClick={() => setIsApplyOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors shadow-[var(--shadow-card)] z-10 whitespace-nowrap shrink-0"
           >
-            <Plus size={14} /> Apply to Run a Stall
+            <Plus size={14} className="text-[var(--accent)]" /> Apply for Stall
           </button>
-        )}
+
+          {/* Subtle warm radial glow orb */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:block w-36 h-36 rounded-full pointer-events-none shrink-0"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(232,117,74,0.34) 0%, rgba(232,117,74,0.08) 55%, transparent 72%)',
+            }}
+          />
+        </div>
+      </section>
+
+      {/* Category Pills + Search Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+          {CATEGORY_TABS.map(({ key, label, Icon }) => {
+            const active = selectedCategory === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedCategory(key)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
+                  active
+                    ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon size={13} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative shrink-0">
+          <Search
+            size={14}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search pizza, chaat, perfume..."
+            className="pl-9 pr-4 py-2 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] w-full sm:w-64 shadow-[var(--shadow-card)]"
+          />
+        </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {['all', 'food', 'posters', 'accessories', 'fragrance', 'other'].map((cat) => (
+      {/* Campus Zone Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar text-xs">
+        <button
+          type="button"
+          onClick={() => setSelectedZone('all')}
+          className={`px-3.5 py-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${
+            selectedZone === 'all'
+              ? 'bg-[var(--accent-light)] text-[var(--accent)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          All Zones ({allTotal})
+        </button>
+
+        {ZONES.map((z) => {
+          const active = selectedZone === z;
+          return (
             <button
-              key={cat}
+              key={z}
               type="button"
-              onClick={() => {
-                setCategory(cat);
-                setPage(1);
-              }}
-              className={`px-3 py-1.5 rounded-full border-[1.5px] border-ink text-xs font-mono font-bold capitalize shrink-0 ${
-                category === cat
-                  ? 'bg-ink text-white shadow-[2px_2px_0px_#2b2622]'
-                  : 'bg-white text-ink hover:bg-zinc-100'
+              onClick={() => setSelectedZone(z)}
+              className={`px-3.5 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors ${
+                active
+                  ? 'bg-[var(--accent-light)] text-[var(--accent)] font-semibold'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {cat}
+              {z}
             </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={zone}
-            onChange={(e) => {
-              setZone(e.target.value);
-              setPage(1);
-            }}
-            className="text-xs font-mono border-[1.5px] border-ink rounded-[6px] px-2.5 py-2 bg-white dark:bg-zinc-900"
-          >
-            <option value="all">All Campus Zones</option>
-            {ZONES.map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={eventId}
-            onChange={(e) => {
-              setEventId(e.target.value);
-              setPage(1);
-            }}
-            className="text-xs font-mono border-[1.5px] border-ink rounded-[6px] px-2.5 py-2 bg-white dark:bg-zinc-900 max-w-[200px]"
-          >
-            <option value="all">All Events / Fests</option>
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.title}
-              </option>
-            ))}
-          </select>
-
-          <div className="relative">
-            <Search size={13} className="absolute left-3 top-2.5 text-zinc-400" />
-            <input
-              type="text"
-              placeholder="Search stalls…"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="pl-8 pr-3 py-2 text-xs font-mono border-[1.5px] border-ink rounded-[6px] bg-white dark:bg-zinc-900 w-44 sm:w-52"
-            />
-          </div>
-        </div>
+          );
+        })}
       </div>
 
-      {/* My Pending / Rejected Applications */}
-      {myStalls.some((s) => s.status !== 'APPROVED') && (
-        <div className="bg-[#FFFDF5] dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-4 space-y-3">
-          <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-            My Stall Applications
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {myStalls
-              .filter((s) => s.status !== 'APPROVED')
-              .map((s) => (
-                <div
-                  key={s.id}
-                  className="p-3 bg-white dark:bg-zinc-800 border border-ink rounded-[4px] flex items-start justify-between gap-2 text-xs"
+      {/* My Stall Applications Strip */}
+      {myStalls.length > 0 && (
+        <div className="campus-card p-4 space-y-2.5">
+          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            Your Stall Applications ({myStalls.length})
+          </span>
+          <div className="flex flex-wrap gap-2.5">
+            {myStalls.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[var(--surface-secondary)] border border-[var(--border)] text-xs"
+              >
+                <span className="font-semibold text-[var(--text-primary)]">{s.name}</span>
+                <span
+                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                    s.status === 'APPROVED'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : s.status === 'REJECTED'
+                      ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  }`}
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <strong className="text-ink dark:text-zinc-100">{s.name}</strong>
-                      <span
-                        className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
-                          s.status === 'PENDING'
-                            ? 'bg-amber-100 text-amber-900 border-amber-400'
-                            : 'bg-rose-100 text-rose-900 border-rose-400'
-                        }`}
-                      >
-                        {s.status}
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-mono text-zinc-500 mt-0.5">
-                      {s.zone} • {s.exactSpot}
-                    </p>
-                    {s.rejectionReason && (
-                      <p className="text-[11px] font-mono text-rose-700 mt-1">
-                        Reason: {s.rejectionReason}
-                      </p>
-                    )}
-                  </div>
+                  {s.status}
+                </span>
+                {s.status !== 'APPROVED' && (
                   <button
                     type="button"
-                    onClick={() => setDeleteTarget(s)}
-                    className="p-1.5 text-rose-600 hover:bg-rose-50 rounded border border-zinc-300"
+                    onClick={() => void handleWithdraw(s.id)}
+                    title="Withdraw application"
+                    className="text-[var(--text-secondary)] hover:text-rose-600"
                   >
                     <Trash2 size={12} />
                   </button>
-                </div>
-              ))}
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* Stalls Grouped by Zone */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-48 bg-white dark:bg-zinc-900 border border-zinc-300 rounded-[6px] animate-pulse" />
+            <div key={n} className="campus-card h-72 animate-pulse p-5 space-y-3">
+              <div className="h-4 w-1/2 rounded bg-[var(--surface-secondary)]" />
+              <div className="h-10 w-3/4 rounded bg-[var(--surface-secondary)]" />
+              <div className="h-16 w-full rounded bg-[var(--surface-secondary)]" />
+            </div>
           ))}
         </div>
-      )}
-
-      {error && (
-        <div className="p-4 bg-rose-50 border-[1.5px] border-rose-500 rounded-[6px] text-xs font-mono text-rose-900 font-bold flex justify-between">
-          <span>Could not load stalls: {error}</span>
-          <button onClick={loadAll} className="underline">
+      ) : error ? (
+        <div className="campus-card p-8 text-center space-y-3">
+          <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+          >
             Retry
           </button>
         </div>
-      )}
-
-      {!loading && !error && stalls.length === 0 && (
-        <div className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] p-8 text-center text-xs font-mono text-zinc-500">
-          No approved stalls match your filters right now.
+      ) : groupedByZone.length === 0 ? (
+        <div className="campus-card p-12 text-center space-y-2">
+          <p className="font-display font-bold text-base">No stalls matched this zone or search</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Switch to All Zones or clear the search input.
+          </p>
         </div>
-      )}
+      ) : (
+        <div className="space-y-8">
+          {groupedByZone.map(([zoneName, zoneStalls]) => {
+            const totalInZone = zoneCounts[zoneName] ?? zoneStalls.length;
+            return (
+              <section key={zoneName} className="space-y-4">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--accent-light)] text-[var(--accent)] text-xs font-semibold">
+                    <MapPin size={13} />
+                    {zoneName}
+                  </span>
 
-      {!loading &&
-        !error &&
-        groupedByZone.map(([zoneName, zoneStalls]) => (
-          <section key={zoneName} className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 bg-ink text-white font-mono text-xs font-bold rounded-[4px] shadow-[2px_2px_0px_#c2553a] flex items-center gap-1.5">
-                <MapPin size={12} /> {zoneName}
-              </span>
-              <span className="text-xs font-mono text-zinc-500">
-                ({zoneStalls.length} stall{zoneStalls.length === 1 ? '' : 's'})
-              </span>
-            </div>
+                  <span className="px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-secondary)]">
+                    Showing {zoneStalls.length} of {totalInZone} Stalls
+                  </span>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {zoneStalls.map((stall) => {
-                const imgSrc = resolveAssetUrl(stall.imageUrl);
-                const canDelete = user?.id === stall.ownerId || isProctor;
-                return (
-                  <div
-                    key={stall.id}
-                    className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[3px_3px_0px_#2b2622] overflow-hidden flex flex-col justify-between"
-                  >
-                    <div>
-                      {imgSrc && (
-                        <div className="h-32 w-full bg-zinc-950 border-b border-ink overflow-hidden">
-                          <img src={imgSrc} alt={stall.name} className="w-full h-full object-cover" />
-                        </div>
-                      )}
-                      <div className="p-4 space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 border border-ink rounded-[4px] bg-[#FEF5E7] text-[#92400E]">
-                              {stall.category}
-                            </span>
-                            <h3 className="font-black text-base text-ink dark:text-zinc-100 mt-1.5">
-                              {stall.name}
-                            </h3>
-                          </div>
-                          <span className="text-xs font-mono font-bold px-2 py-0.5 bg-emerald-50 text-emerald-900 border border-emerald-400 rounded-[4px] shrink-0">
-                            {stall.priceRange}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {zoneStalls.map((stall, idx) => {
+                    const vis = categoryVisual(stall.category, idx);
+                    const TileIcon = vis.TileIcon;
+                    const isPopular = stall.queueStatus === 'popular' || stall.waitTimeMinutes > 0;
+
+                    return (
+                      <article
+                        key={stall.id}
+                        onClick={() => setSelectedStall(stall)}
+                        className="campus-card overflow-hidden flex flex-col justify-between cursor-pointer group relative"
+                      >
+                        {/* Top Bar */}
+                        <div
+                          className={`${vis.headerBg} px-4 py-2.5 flex items-center justify-between border-b border-[var(--border)]/60`}
+                        >
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wide ${vis.headerText}`}
+                          >
+                            <Utensils size={12} /> {vis.label}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[10px] font-mono font-bold text-[var(--text-secondary)]">
+                            STALL #{stall.stallNumber}
                           </span>
                         </div>
 
-                        <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                          {stall.description}
-                        </p>
-
-                        {stall.highlights.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {stall.highlights.map((h, i) => (
-                              <span
-                                key={i}
-                                className="text-[10px] font-mono px-2 py-0.5 bg-canvas dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-[4px]"
+                        {/* Body */}
+                        <div className="p-4 flex-1 flex flex-col justify-between relative">
+                          <div>
+                            <div className="flex items-center gap-3">
+                              <div
+                                className={`w-12 h-12 rounded-2xl ${vis.tileClass} flex items-center justify-center shrink-0 shadow-xs`}
                               >
-                                {h}
-                              </span>
-                            ))}
+                                <TileIcon size={22} />
+                              </div>
+                              <div className="min-w-0">
+                                <h3 className="font-display font-bold text-[15px] text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate">
+                                  {stall.name}
+                                </h3>
+                                <p className="text-xs font-mono font-semibold text-[var(--accent)] mt-0.5">
+                                  {stall.priceRange}
+                                </p>
+                              </div>
+                            </div>
+
+                            <p className="text-xs text-[var(--text-secondary)] mt-3 leading-relaxed line-clamp-2">
+                              {stall.description}
+                            </p>
+
+                            <div className="mt-3.5 space-y-1 text-xs text-[var(--text-secondary)]">
+                              <p className="flex items-center gap-1.5 truncate">
+                                <MapPin size={12} className="text-[var(--accent)] shrink-0" />
+                                <span>{stall.exactSpot}</span>
+                              </p>
+                              <p className="flex items-center gap-1.5">
+                                <Clock size={12} className="shrink-0" />
+                                <span>{stall.timings}</span>
+                              </p>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    </div>
 
-                    <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-800/50 border-t border-zinc-200 dark:border-zinc-800 text-[11px] font-mono text-zinc-600 dark:text-zinc-400 flex items-center justify-between gap-2">
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="truncate font-bold text-ink dark:text-zinc-200">
-                          {stall.exactSpot}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Clock size={11} /> {stall.timings}
-                          {stall.eventTitle && (
-                            <span className="truncate"> • {stall.eventTitle}</span>
+                          {stall.highlights.length > 0 && (
+                            <div className="mt-4 relative z-10">
+                              <span className="block text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
+                                Popular at Stall
+                              </span>
+                              <div className="flex flex-wrap gap-1.5 pr-12">
+                                {stall.highlights.slice(0, 3).map((item) => (
+                                  <span
+                                    key={item}
+                                    className="px-2.5 py-1 rounded-full bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-primary)]"
+                                  >
+                                    {item}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
                           )}
-                        </div>
-                      </div>
-                      {canDelete && (
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(stall)}
-                          title="Remove stall"
-                          className="p-1.5 border border-zinc-300 rounded-[4px] hover:border-rose-500 hover:bg-rose-50 text-rose-600 shrink-0"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ))}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-2 font-mono text-xs">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-3 py-1.5 border-[1.5px] border-ink rounded-[6px] bg-white font-bold disabled:opacity-40 flex items-center gap-1"
-          >
-            <ChevronLeft size={14} /> Prev
-          </button>
-          <span className="font-bold">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-3 py-1.5 border-[1.5px] border-ink rounded-[6px] bg-white font-bold disabled:opacity-40 flex items-center gap-1"
-          >
-            Next <ChevronRight size={14} />
-          </button>
+                          {/* Large outline watermark icon */}
+                          <TileIcon
+                            size={66}
+                            strokeWidth={1.35}
+                            className="pointer-events-none select-none absolute right-3 bottom-2 opacity-[0.14] dark:opacity-[0.16] text-[var(--text-primary)]"
+                          />
+                        </div>
+
+                        {/* Footer */}
+                        <div className="px-4 py-3 border-t border-[var(--border)]/70 flex items-center justify-between text-xs relative z-10">
+                          {isPopular ? (
+                            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)]">
+                              <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
+                              Popular • {stall.waitTimeMinutes || 10}m Queue
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                              Open • No Wait
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            aria-label={`Inspect ${stall.name}`}
+                            className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                          >
+                            <ArrowRight size={14} />
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 
-      {/* Apply Modal */}
-      {showApply && (
+      {/* Stall Detail Modal */}
+      {selectedStall && (
         <div
-          className="fixed inset-0 z-50 bg-ink/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowApply(false)}
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelectedStall(null)}
         >
           <div
-            className="bg-white dark:bg-zinc-900 border-[1.5px] border-ink rounded-[6px] shadow-[6px_6px_0px_#2b2622] w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+            className="w-full max-w-md rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 bg-canvas dark:bg-zinc-800 border-b-[1.5px] border-ink flex items-center justify-between">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider">
-                Apply to Run a Fest Stall
-              </span>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
+                  STALL #{selectedStall.stallNumber} • {selectedStall.zone}
+                </span>
+                <h2 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">
+                  {selectedStall.name}
+                </h2>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowApply(false)}
-                className="p-1 border border-ink rounded-[4px] bg-white dark:bg-zinc-700"
+                onClick={() => setSelectedStall(null)}
+                className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
               >
-                <X size={13} />
+                <X size={15} />
               </button>
             </div>
 
-            <form onSubmit={handleApply} className="p-5 overflow-y-auto space-y-3.5 text-xs font-mono">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              {selectedStall.description}
+            </p>
+
+            <div className="p-3.5 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] space-y-1.5 text-xs">
+              <p>
+                <strong>Location Bay:</strong> {selectedStall.exactSpot}
+              </p>
+              <p>
+                <strong>Price Range:</strong>{' '}
+                <span className="text-[var(--accent)] font-mono font-semibold">
+                  {selectedStall.priceRange}
+                </span>
+              </p>
+              <p>
+                <strong>Hours:</strong> {selectedStall.timings}
+              </p>
+            </div>
+
+            {selectedStall.highlights.length > 0 && (
               <div>
-                <label className="block font-bold mb-1">Stall / Brand Name *</label>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                  Menu / Featured Items
+                </span>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {selectedStall.highlights.map((h) => (
+                    <span
+                      key={h}
+                      className="px-3 py-1 rounded-full bg-[var(--accent-light)] text-[var(--accent)] text-xs font-medium"
+                    >
+                      {h}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Apply for Stall Modal */}
+      {isApplyOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsApplyOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold">Apply for a Fest Stall</h2>
+              <button
+                type="button"
+                onClick={() => setIsApplyOpen(false)}
+                className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleApply} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Stall Name *</label>
                 <input
-                  type="text"
                   required
-                  minLength={2}
-                  placeholder="e.g., Chai & Samosa Corner"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Mysore Filter Coffee Cart"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Category *</label>
+                  <label className="block font-semibold mb-1">Category *</label>
                   <select
-                    value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as StallCategory)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   >
-                    <option value="food">Food &amp; Drinks</option>
+                    <option value="food">Food &amp; Bakery</option>
+                    <option value="fragrance">Perfumes</option>
                     <option value="posters">Posters &amp; Art</option>
-                    <option value="accessories">Merch &amp; Accessories</option>
-                    <option value="fragrance">Fragrance</option>
+                    <option value="accessories">Accessories</option>
                     <option value="other">Other</option>
                   </select>
                 </div>
-
                 <div>
-                  <label className="block font-bold mb-1">Campus Zone *</label>
+                  <label className="block font-semibold mb-1">Campus Zone *</label>
                   <select
-                    value={formZone}
-                    onChange={(e) => setFormZone(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.zone}
+                    onChange={(e) => setForm({ ...form, zone: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   >
                     {ZONES.map((z) => (
                       <option key={z} value={z}>
@@ -531,49 +653,60 @@ export default function StallsPage() {
                     ))}
                   </select>
                 </div>
+              </div>
 
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Requested Spot *</label>
+                  <label className="block font-semibold mb-1">Exact Bay / Spot *</label>
                   <input
-                    type="text"
                     required
-                    placeholder="e.g., Bay C, Walkway"
-                    value={exactSpot}
-                    onChange={(e) => setExactSpot(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.exactSpot}
+                    onChange={(e) => setForm({ ...form, exactSpot: e.target.value })}
+                    placeholder="e.g. PJ Block Arcade • Bay 5"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   />
                 </div>
-
                 <div>
-                  <label className="block font-bold mb-1">Price Range *</label>
+                  <label className="block font-semibold mb-1">Price Range *</label>
                   <input
-                    type="text"
                     required
-                    value={priceRange}
-                    onChange={(e) => setPriceRange(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.priceRange}
+                    onChange={(e) => setForm({ ...form, priceRange: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   />
                 </div>
+              </div>
 
+              <div>
+                <label className="block font-semibold mb-1">Description *</label>
+                <textarea
+                  required
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Describe your food, merch, or activity items..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Timings *</label>
+                  <label className="block font-semibold mb-1">Popular Items (comma-separated)</label>
                   <input
-                    type="text"
-                    required
-                    value={timings}
-                    onChange={(e) => setTimings(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.highlights}
+                    onChange={(e) => setForm({ ...form, highlights: e.target.value })}
+                    placeholder="Cold Brew, Croissant"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   />
                 </div>
-
                 <div>
-                  <label className="block font-bold mb-1">Linked Event / Fest</label>
+                  <label className="block font-semibold mb-1">Linked Event (Optional)</label>
                   <select
-                    value={formEventId}
-                    onChange={(e) => setFormEventId(e.target.value)}
-                    className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                    value={form.eventId}
+                    onChange={(e) => setForm({ ...form, eventId: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
                   >
-                    <option value="">General Campus</option>
+                    <option value="">Protocol Week Fest</option>
                     {events.map((ev) => (
                       <option key={ev.id} value={ev.id}>
                         {ev.title}
@@ -584,74 +717,35 @@ export default function StallsPage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1">Description *</label>
-                <textarea
-                  required
-                  minLength={5}
-                  rows={2}
-                  placeholder="What are you selling or showcasing?"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold mb-1">Menu / Highlights (comma-separated)</label>
+                <label className="block font-semibold mb-1">Stall Photo (Optional, max 2 MB)</label>
                 <input
-                  type="text"
-                  placeholder="Nutella Waffle, Iced Matcha"
-                  value={highlights}
-                  onChange={(e) => setHighlights(e.target.value)}
-                  className="w-full border-[1.5px] border-ink rounded-[4px] p-2.5 bg-canvas dark:bg-zinc-800"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  className="text-xs text-[var(--text-secondary)]"
                 />
               </div>
 
-              <div>
-                <label className="block font-bold mb-1">Stall Photo (JPG/PNG/WebP • Max 2 MB)</label>
-                <label className="flex items-center justify-center gap-2 p-2.5 border-[1.5px] border-dashed border-ink rounded-[6px] bg-canvas dark:bg-zinc-800 cursor-pointer hover:bg-zinc-100">
-                  <UploadCloud size={15} className="text-[#c2553a]" />
-                  <span className="truncate">{imageFile ? imageFile.name : 'Optional stall image…'}</span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleImagePick}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowApply(false)}
-                  className="px-4 py-2 border-[1.5px] border-ink rounded-[6px] bg-white dark:bg-zinc-800 font-bold"
+                  onClick={() => setIsApplyOpen(false)}
+                  className="px-4 py-2 rounded-full bg-[var(--surface-secondary)] font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-[#c2553a] text-white border-[1.5px] border-ink rounded-[6px] shadow-[2px_2px_0px_#2b2622] font-bold disabled:opacity-60"
+                  className="px-5 py-2 rounded-full bg-[var(--accent)] text-white font-semibold disabled:opacity-50"
                 >
-                  {submitting ? 'Submitting…' : 'Submit Application'}
+                  {submitting ? 'Submitting...' : 'Submit Application'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        title="Delete Stall"
-        description={`Remove "${deleteTarget?.name}"?`}
-        confirmLabel="Remove"
-        variant="danger"
-        loading={deleting}
-        onConfirm={handleDeleteStall}
-        onCancel={() => setDeleteTarget(null)}
-      />
     </div>
   );
 }
