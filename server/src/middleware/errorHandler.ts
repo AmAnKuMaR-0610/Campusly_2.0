@@ -6,7 +6,7 @@ import { HttpError } from "../utils/httpError";
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      return res.status(400).json({ message: "Uploaded file exceeds the maximum allowed size" });
+      return res.status(413).json({ message: "File is too large. Maximum size is 2 MB." });
     }
     return res.status(400).json({ message: err.message });
   }

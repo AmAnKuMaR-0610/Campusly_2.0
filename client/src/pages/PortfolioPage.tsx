@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   Plus,
@@ -19,6 +19,7 @@ import {
 import type { ActivityItem, PortfolioData } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
+import { formatFileSize, validateCertificateFile } from '../utils/fileValidation';
 
 function ProofThumbnail({ item }: { item: ActivityItem }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -80,6 +81,27 @@ export default function PortfolioPage() {
     points: 10,
   });
   const [proofFile, setProofFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState('');
+  const proofInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCertPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const err = validateCertificateFile(file);
+    if (err) {
+      setUploadError(err);
+      e.target.value = '';
+      return;
+    }
+    setUploadError('');
+    setProofFile(file);
+  };
+
+  const clearCertFile = () => {
+    setProofFile(null);
+    setUploadError('');
+    if (proofInputRef.current) proofInputRef.current.value = '';
+  };
 
   const [lightbox, setLightbox] = useState<{
     item: ActivityItem;
@@ -136,8 +158,14 @@ export default function PortfolioPage() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUploadError('');
     if (!proofFile) {
-      showToast('Please attach a certificate PDF or image (max 5 MB)', 'error');
+      setUploadError('Please attach a certificate PDF, JPG, or PNG file (max 2 MB)');
+      return;
+    }
+    const err = validateCertificateFile(proofFile);
+    if (err) {
+      setUploadError(err);
       return;
     }
     setSubmitting(true);
@@ -145,7 +173,7 @@ export default function PortfolioPage() {
       await uploadCertificateApi({ ...form, proofFile });
       showToast('Certificate uploaded and queued for Proctor verification', 'success');
       setIsUploadOpen(false);
-      setProofFile(null);
+      clearCertFile();
       setForm({
         title: '',
         category: 'Technical',
@@ -155,7 +183,7 @@ export default function PortfolioPage() {
       });
       await Promise.all([loadPortfolio(), refreshUser()]);
     } catch (err) {
-      showToast(getErrorMessage(err), 'error');
+      setUploadError(getErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -550,20 +578,41 @@ export default function PortfolioPage() {
 
               <div>
                 <label className="block font-semibold mb-1">
-                  Certificate File (PDF, JPG, PNG, WebP • max 5 MB) *
+                  Certificate File (PDF, JPG, PNG • max 2 MB) *
                 </label>
-                <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] cursor-pointer hover:border-[var(--accent)] transition-colors">
-                  <Upload size={15} className="text-[var(--accent)]" />
+                <label className="flex items-center justify-center gap-2 px-4 py-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--text-primary)] cursor-pointer hover:border-[var(--accent)] transition-colors">
+                  <Upload size={15} className="text-[var(--accent)] shrink-0" />
                   <span className="truncate">
                     {proofFile ? proofFile.name : 'Choose certificate file...'}
                   </span>
                   <input
+                    ref={proofInputRef}
                     type="file"
-                    accept="application/pdf,image/jpeg,image/png,image/webp"
-                    onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+                    accept="application/pdf,image/jpeg,image/png"
+                    onChange={handleCertPick}
                     className="hidden"
                   />
                 </label>
+                {proofFile && (
+                  <div className="mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px]">
+                    <span className="truncate">
+                      {proofFile.name} ({formatFileSize(proofFile.size)})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearCertFile}
+                      aria-label="Remove selected file"
+                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-600 shrink-0"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+                {uploadError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {uploadError}
+                  </p>
+                )}
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
   MapPin,
@@ -26,6 +26,7 @@ import {
 } from '../services/api';
 import type { CampusEvent, CampusStall, StallCategory } from '../types';
 import { useToast } from '../context/ToastContext';
+import { formatFileSize, validatePosterFile } from '../utils/fileValidation';
 
 const CATEGORY_TABS: Array<{ key: string; label: string; Icon: typeof LayoutGrid }> = [
   { key: 'all', label: 'All Stalls', Icon: LayoutGrid },
@@ -118,6 +119,27 @@ export default function StallsPage() {
     eventId: '',
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageError, setImageError] = useState('');
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const handleStallImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const err = validatePosterFile(file);
+    if (err) {
+      setImageError(err);
+      e.target.value = '';
+      return;
+    }
+    setImageError('');
+    setImageFile(file);
+  };
+
+  const clearStallImage = () => {
+    setImageFile(null);
+    setImageError('');
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -185,7 +207,7 @@ export default function StallsPage() {
         timings: '10:30 AM – 06:30 PM',
         eventId: '',
       });
-      setImageFile(null);
+      clearStallImage();
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
@@ -717,13 +739,36 @@ export default function StallsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Stall Photo (Optional, max 2 MB)</label>
+                <label className="block font-semibold mb-1">
+                  Stall Photo (Optional, JPG/PNG/WebP • max 2 MB)
+                </label>
                 <input
+                  ref={imageInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  onChange={handleStallImagePick}
                   className="text-xs text-[var(--text-secondary)]"
                 />
+                {imageFile && (
+                  <div className="mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px]">
+                    <span className="truncate">
+                      {imageFile.name} ({formatFileSize(imageFile.size)})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearStallImage}
+                      aria-label="Remove stall photo"
+                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-600 shrink-0"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+                {imageError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                    {imageError}
+                  </p>
+                )}
               </div>
 
               <div className="pt-2 flex justify-end gap-2">

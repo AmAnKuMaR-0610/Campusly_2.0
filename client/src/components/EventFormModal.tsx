@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { X, CalendarPlus, Save, Send, UploadCloud } from 'lucide-react';
 import type { CampusEvent, Club, EventCategory } from '../types';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { formatFileSize, validatePosterFile } from '../utils/fileValidation';
 
 interface EventFormModalProps {
   isOpen: boolean;
@@ -88,6 +89,8 @@ function EventFormDialog({
   const [posterPreview, setPosterPreview] = useState<string | null>(
     resolveAssetUrl(initialEvent?.posterUrl)
   );
+  const [posterCleared, setPosterCleared] = useState(false);
+  const posterInputRef = useRef<HTMLInputElement>(null);
   const [prereqsText, setPrereqsText] = useState(
     initialEvent ? (initialEvent.prerequisites ?? []).join('\n') : 'College ID card mandatory'
   );
@@ -102,14 +105,24 @@ function EventFormDialog({
   const handlePosterPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setError('Poster image must be 2 MB or smaller');
+    const validationErr = validatePosterFile(file);
+    if (validationErr) {
+      setError(validationErr);
       e.target.value = '';
       return;
     }
     setError('');
+    setPosterCleared(false);
     setPosterFile(file);
     setPosterPreview(URL.createObjectURL(file));
+  };
+
+  const clearPosterSelection = () => {
+    setPosterFile(null);
+    setPosterPreview(null);
+    setPosterCleared(true);
+    setError('');
+    if (posterInputRef.current) posterInputRef.current.value = '';
   };
 
   const saveEvent = async (submitForApproval: boolean) => {
@@ -141,6 +154,7 @@ function EventFormDialog({
       eligibility: eligibility.trim(),
       entryFee: entryFee.trim() || 'Free Entry',
       posterBg,
+      ...(posterCleared && !posterFile ? { posterUrl: null } : {}),
       prerequisites: prereqsText
         .split('\n')
         .map((s) => s.trim())
@@ -399,20 +413,42 @@ function EventFormDialog({
               </label>
               <label className="flex items-center justify-center gap-2 p-3 border border-dashed border-[var(--border)] rounded-xl bg-[var(--surface-secondary)] text-[var(--text-primary)] cursor-pointer hover:border-[var(--accent)] transition-colors">
                 <UploadCloud size={15} className="text-[var(--accent)] shrink-0" />
-                <span className="truncate">{posterFile ? posterFile.name : 'Upload poster image…'}</span>
+                <span className="truncate">
+                  {posterFile ? posterFile.name : 'Upload poster image…'}
+                </span>
                 <input
+                  ref={posterInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={handlePosterPick}
                   className="hidden"
                 />
               </label>
-              {posterPreview && (
-                <img
-                  src={posterPreview}
-                  alt="Poster preview"
-                  className="mt-2 h-24 w-full object-cover rounded-xl border border-[var(--border)]"
-                />
+              {(posterFile || posterPreview) && (
+                <div className="mt-2 space-y-2">
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px]">
+                    <span className="truncate">
+                      {posterFile
+                        ? `${posterFile.name} (${formatFileSize(posterFile.size)})`
+                        : 'Current uploaded poster'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearPosterSelection}
+                      aria-label="Remove poster"
+                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-600 shrink-0"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                  {posterPreview && (
+                    <img
+                      src={posterPreview}
+                      alt="Poster preview"
+                      className="h-24 w-full object-cover rounded-xl border border-[var(--border)]"
+                    />
+                  )}
+                </div>
               )}
             </div>
 

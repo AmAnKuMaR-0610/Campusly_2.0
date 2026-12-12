@@ -68,7 +68,7 @@ export function detectFileType(buf: Buffer): DetectedFile | null {
 
 export function validateImageUpload(file: Express.Multer.File, maxBytes = 2 * 1024 * 1024): DetectedFile {
   if (file.size > maxBytes) {
-    throw new HttpError(400, `Image exceeds maximum size of ${Math.round(maxBytes / (1024 * 1024))} MB`);
+    throw new HttpError(413, "File is too large. Maximum size is 2 MB.");
   }
   const detected = detectFileType(file.buffer);
   if (!detected || detected.ext === "pdf") {
@@ -77,13 +77,13 @@ export function validateImageUpload(file: Express.Multer.File, maxBytes = 2 * 10
   return detected;
 }
 
-export function validateCertificateUpload(file: Express.Multer.File, maxBytes = 5 * 1024 * 1024): DetectedFile {
+export function validateCertificateUpload(file: Express.Multer.File, maxBytes = 2 * 1024 * 1024): DetectedFile {
   if (file.size > maxBytes) {
-    throw new HttpError(400, "Certificate exceeds maximum size of 5 MB");
+    throw new HttpError(413, "File is too large. Maximum size is 2 MB.");
   }
   const detected = detectFileType(file.buffer);
-  if (!detected) {
-    throw new HttpError(400, "Invalid file. Only PDF, JPG, PNG, or WebP files are allowed.");
+  if (!detected || detected.ext === "webp") {
+    throw new HttpError(400, "Invalid certificate file. Only PDF, JPG, or PNG files are allowed.");
   }
   return detected;
 }
@@ -117,7 +117,7 @@ export async function uploadPrivateCertificate(
   userId: string,
   file: Express.Multer.File
 ): Promise<{ storageKey: string; mime: string }> {
-  const detected = validateCertificateUpload(file, 5 * 1024 * 1024);
+  const detected = validateCertificateUpload(file, 2 * 1024 * 1024);
   const key = `${userId}/${Date.now()}-${crypto.randomUUID()}.${detected.ext}`;
   const sb = getSupabase();
 
