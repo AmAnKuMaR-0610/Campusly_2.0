@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Search, ShieldAlert } from 'lucide-react';
+import { ShieldCheck, Search, ShieldAlert, Plus } from 'lucide-react';
 import {
   assignCoordinatorApi,
   fetchProctorCoordinators,
@@ -7,6 +7,7 @@ import {
 } from '../services/api';
 import type { ProctorCandidate } from '../types';
 import { useToast } from '../context/ToastContext';
+import ClubFormModal from '../components/ClubFormModal';
 
 export default function ProctorCoordinatorsPage() {
   const { showToast } = useToast();
@@ -19,6 +20,16 @@ export default function ProctorCoordinatorsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isCreateClubOpen, setIsCreateClubOpen] = useState(false);
+
+  const reloadCoordinators = () => {
+    fetchProctorCoordinators(searchQuery)
+      .then((res) => {
+        setCandidates(res.candidates);
+        setClubs(res.clubs);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     let active = true;
@@ -98,9 +109,18 @@ export default function ProctorCoordinatorsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-secondary)] px-3.5 py-2 border border-[var(--border)] rounded-full">
-          <ShieldAlert size={14} className="text-amber-500 shrink-0" />
-          <span>All role changes are logged in AuditLog</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface-secondary)] px-3.5 py-2 border border-[var(--border)] rounded-full">
+            <ShieldAlert size={14} className="text-amber-500 shrink-0" />
+            <span>All role changes are logged in AuditLog</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsCreateClubOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-semibold shadow-sm hover:opacity-95 whitespace-nowrap"
+          >
+            <Plus size={14} /> Create Club
+          </button>
         </div>
       </div>
 
@@ -224,6 +244,13 @@ export default function ProctorCoordinatorsPage() {
           })}
         </div>
       )}
+      <ClubFormModal
+        isOpen={isCreateClubOpen}
+        onClose={() => setIsCreateClubOpen(false)}
+        onSaved={() => {
+          reloadCoordinators();
+        }}
+      />
     </div>
   );
 }

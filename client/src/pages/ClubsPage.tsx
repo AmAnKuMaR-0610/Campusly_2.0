@@ -17,6 +17,8 @@ import {
   Star,
   MapPin,
   Mail,
+  Plus,
+  Pencil,
 } from 'lucide-react';
 import {
   fetchClubDetail,
@@ -28,6 +30,7 @@ import type { CampusEvent, Club } from '../types';
 import { getClubTheme } from '../utils/clubThemes';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import ClubFormModal from '../components/ClubFormModal';
 
 const CATEGORY_TABS = [
   { key: 'all', label: 'All Organizations', Icon: LayoutGrid },
@@ -97,6 +100,8 @@ export default function ClubsPage() {
   const [clubs, setClubs] = useState<Club[]>([]);
   const [totalClubs, setTotalClubs] = useState(0);
   const [togglingClubId, setTogglingClubId] = useState<string | null>(null);
+  const [isClubFormOpen, setIsClubFormOpen] = useState(false);
+  const [editingClub, setEditingClub] = useState<Club | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -224,6 +229,19 @@ export default function ClubsPage() {
           >
             <Sparkles size={13} /> Auditions Open
           </button>
+
+          {user?.role === 'PROCTOR' && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingClub(null);
+                setIsClubFormOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-semibold shadow-sm hover:opacity-95 whitespace-nowrap shrink-0"
+            >
+              <Plus size={13} /> Create Club
+            </button>
+          )}
         </div>
       </div>
 
@@ -386,13 +404,30 @@ export default function ClubsPage() {
                     <span>Est. {club.established ?? 2012}</span>
                   </div>
 
-                  <button
-                    type="button"
-                    aria-label={`Open ${club.name} dossier`}
-                    className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
-                  >
-                    <ArrowRight size={14} />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {user?.role === 'PROCTOR' && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingClub(club);
+                          setIsClubFormOpen(true);
+                        }}
+                        aria-label={`Edit ${club.name}`}
+                        title="Edit club details"
+                        className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] hover:border-[var(--accent)] text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                      >
+                        <Pencil size={13} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Open ${club.name} dossier`}
+                      className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                    >
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -551,6 +586,18 @@ export default function ClubsPage() {
           </div>
         </div>
       )}
+
+      <ClubFormModal
+        isOpen={isClubFormOpen}
+        initialClub={editingClub}
+        onClose={() => {
+          setIsClubFormOpen(false);
+          setEditingClub(null);
+        }}
+        onSaved={() => {
+          void loadClubs();
+        }}
+      />
     </div>
   );
 }

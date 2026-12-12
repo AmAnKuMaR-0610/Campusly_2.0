@@ -5,18 +5,21 @@ import { HttpError } from "../utils/httpError";
 import { serializeEvent } from "../services/eventService";
 
 const clubBody = z.object({
-  name: z.string().trim().min(2).max(80),
-  code: z.string().trim().toUpperCase().min(2).max(8),
+  name: z.string().trim().min(2, "Club name must be at least 2 characters").max(80),
+  code: z.string().trim().toUpperCase().min(2, "Code must be 2–8 characters").max(8),
   category: z.string().trim().min(1),
-  summary: z.string().trim().min(1),
-  about: z.string().trim().default(""),
-  department: z.string().trim().min(1),
-  recruitmentStatus: z.string().trim().default("open"),
+  summary: z.string().trim().min(5, "Description must be at least 5 characters").max(400),
+  about: z.string().trim().max(1200).default(""),
+  department: z.string().trim().min(1).default("Campus-wide"),
   isRecruiting: z.boolean().default(true),
-  slotsAvailable: z.number().int().min(0).optional(),
+  slotsAvailable: z.number().int().min(0).nullable().optional(),
+  established: z.number().int().min(1900).max(2050).nullable().optional(),
+  memberCount: z.number().int().min(1).max(5000).default(25),
   themeKey: z.string().trim().default("default"),
   accentColor: z.string().trim().default("#4F46E5"),
   bgStyle: z.string().trim().default("from-slate-900 via-indigo-950 to-slate-900"),
+  flagshipFests: z.array(z.string().trim().min(1)).max(8).optional(),
+  coordinatorUserId: z.string().trim().optional().nullable(),
 });
 
 export const list: RequestHandler = async (req, res) => {
@@ -78,13 +81,128 @@ export const get: RequestHandler = async (req, res) => {
   });
 };
 
-export const create: RequestHandler = async (req, res) =>
-  res.status(201).json({ club: await prisma.club.create({ data: clubBody.parse(req.body) }) });
+export const create: RequestHandler = async (req, res) => {
+  const { coordinatorUserId, ...clubData } = clubBody.parse(req.body);
+
+  if (coordinatorUserId) {
+    const target = await prisma.user.findUnique({ where: { id: coordinatorUserId } });
+    if (!target) throw new HttpError(404, "Selected coordinator student not found");
+    if (target.role === "PROCTOR") throw new HttpError(400, "Cannot assign a proctor as club coordinator");
+  }
+
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const c = await tx.club.create({
+        data: {
+          ...clubData,
+          recruitmentStatus: clubData.isRecruiting ? "open" : "closed",
+        },
+        include: {
+          _count: { select: { events: { where: { status: "APPROVED" } } } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: req.user!.id,
+          action: "CLUB_CREATED",
+          targetType: "CLUB",
+          targetId: c.id,
+          reason: `Created club ${c.name} (${c.code})`,
+          metadata: { name: c.name, code: c.code, category: c.category },
+        },
+      });
+
+      if (coordinatorUserId) {
+        await tx.user.update({
+          where: { id: coordinatorUserId },
+          data: { role: "COORDINATOR", coordinatorClubId: c.id },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: req.user!.id,
+            action: "COORDINATOR_ASSIGNED",
+            targetType: "USER",
+            targetId: coordinatorUserId,
+            reason: `Assigned during creation of ${c.name}`,
+            metadata: { clubId: c.id, clubName: c.name },
+          },
+        });
+      }
+
+      return c;
+    });
+
+    res.status(201).json({ club: created });
+  } catch (e: any) {
+    if (e?.code === "P2002") throw new HttpError(409, "A club with that name or code already exists");
+    throw e;
+  }
+};
 
 export const update: RequestHandler = async (req, res) => {
   const exists = await prisma.club.findUnique({ where: { id: req.params.id as string } });
   if (!exists) throw new HttpError(404, "Club not found");
-  res.json({ club: await prisma.club.update({ where: { id: exists.id }, data: clubBody.partial().parse(req.body) }) });
+
+  const { coordinatorUserId, ...clubData } = clubBody.partial().parse(req.body);
+
+  if (coordinatorUserId) {
+    const target = await prisma.user.findUnique({ where: { id: coordinatorUserId } });
+    if (!target) throw new HttpError(404, "Selected coordinator student not found");
+    if (target.role === "PROCTOR") throw new HttpError(400, "Cannot assign a proctor as club coordinator");
+  }
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const c = await tx.club.update({
+        where: { id: exists.id },
+        data: {
+          ...clubData,
+          ...(clubData.isRecruiting !== undefined
+            ? { recruitmentStatus: clubData.isRecruiting ? "open" : "closed" }
+            : {}),
+        },
+        include: {
+          _count: { select: { events: { where: { status: "APPROVED" } } } },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: req.user!.id,
+          action: "CLUB_UPDATED",
+          targetType: "CLUB",
+          targetId: c.id,
+          reason: `Updated details for ${c.name}`,
+          metadata: { name: c.name, code: c.code },
+        },
+      });
+
+      if (coordinatorUserId) {
+        await tx.user.update({
+          where: { id: coordinatorUserId },
+          data: { role: "COORDINATOR", coordinatorClubId: c.id },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: req.user!.id,
+            action: "COORDINATOR_ASSIGNED",
+            targetType: "USER",
+            targetId: coordinatorUserId,
+            reason: `Assigned while updating ${c.name}`,
+            metadata: { clubId: c.id, clubName: c.name },
+          },
+        });
+      }
+
+      return c;
+    });
+
+    res.json({ club: updated });
+  } catch (e: any) {
+    if (e?.code === "P2002") throw new HttpError(409, "A club with that name or code already exists");
+    throw e;
+  }
 };
 
 export const setRecruitment: RequestHandler = async (req, res) => {

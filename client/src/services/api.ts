@@ -242,6 +242,29 @@ export const toggleClubRecruitmentApi = async (
   isRecruiting: boolean
 ): Promise<Club> => (await api.patch(`/clubs/${id}/recruitment`, { isRecruiting })).data.club;
 
+export interface ClubWriteInput {
+  name: string;
+  code: string;
+  category: string;
+  department: string;
+  summary: string;
+  about?: string;
+  isRecruiting?: boolean;
+  established?: number | null;
+  memberCount?: number;
+  themeKey?: string;
+  accentColor?: string;
+  bgStyle?: string;
+  flagshipFests?: string[];
+  coordinatorUserId?: string | null;
+}
+
+export const createClubApi = async (body: ClubWriteInput): Promise<Club> =>
+  (await api.post('/clubs', body)).data.club;
+
+export const updateClubApi = async (id: string, body: Partial<ClubWriteInput>): Promise<Club> =>
+  (await api.put(`/clubs/${id}`, body)).data.club;
+
 /* ---- Calendar ---- */
 export const fetchMyCalendar = async (): Promise<CalendarData> =>
   (await api.get('/calendar')).data;
