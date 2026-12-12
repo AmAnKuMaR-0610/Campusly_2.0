@@ -1,31 +1,32 @@
+import { prisma } from "../config/db";
 import { RequestHandler } from "express";
 import { verifyToken } from "../utils/token";
 import { HttpError } from "../utils/httpError";
 
 const read = (header?: string) => (header?.startsWith("Bearer ") ? header.slice(7) : null);
 
-/** Requires a valid JWT */
-export const requireAuth: RequestHandler = (req, _res, next) => {
-  const token = read(req.headers.authorization);
-  if (!token) throw new HttpError(401, "Authentication required");
+async function currentUser(header?: string) {
+  const token = read(header);
+  if (!token) return null;
+  let id: string;
   try {
-    const p = verifyToken(token);
-    req.user = { id: p.id, role: p.role as any };
-    next();
+    id = verifyToken(token).id;
   } catch {
-    throw new HttpError(401, "Invalid or expired token");
+    return null;
   }
+  if (typeof id !== "string" || !id) return null;
+  return prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+}
+
+export const requireAuth: RequestHandler = async (req, _res, next) => {
+  const user = await currentUser(req.headers.authorization);
+  if (!user) throw new HttpError(401, "Please sign in again.");
+  req.user = user;
+  next();
 };
 
-/** Attaches req.user if a valid token is present, but never blocks (for public feeds that show isRegistered) */
-export const optionalAuth: RequestHandler = (req, _res, next) => {
-  const token = read(req.headers.authorization);
-  if (token) {
-    try {
-      const p = verifyToken(token);
-      req.user = { id: p.id, role: p.role as any };
-    } catch { /* ignore */ }
-  }
+export const optionalAuth: RequestHandler = async (req, _res, next) => {
+  req.user = (await currentUser(req.headers.authorization)) ?? undefined;
   next();
 };
 

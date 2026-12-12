@@ -1,3 +1,4 @@
+import Dialog from './Dialog';
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -27,15 +28,15 @@ export default function ConfirmModal({
 
   const confirmStyle =
     variant === 'danger'
-      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+      ? 'bg-rose-800 hover:bg-rose-700 text-white'
       : variant === 'warning'
       ? 'bg-amber-500 hover:bg-amber-600 text-[#29252A]'
-      : 'bg-[var(--accent)] hover:opacity-95 text-white';
+      : 'bg-[var(--action)] hover:opacity-95 text-white';
 
   return (
-    <div
+    <Dialog label={title}
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onCancel}
+      onDismiss={() => { if (!loading) onCancel(); }}
     >
       <div
         className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md overflow-hidden"
@@ -46,7 +47,7 @@ export default function ConfirmModal({
             <AlertTriangle size={15} className="text-amber-500" />
             <span>{title}</span>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onCancel}
             disabled={loading}
             className="p-1.5 rounded-full campus-btn-secondary"
@@ -78,6 +79,6 @@ export default function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

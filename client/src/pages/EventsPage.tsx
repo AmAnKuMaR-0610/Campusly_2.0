@@ -1,3 +1,4 @@
+import { useSearchSelection } from '../utils/useSearchSelection';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -26,7 +27,7 @@ import {
   fetchClubs,
   registerForEvent,
   unregisterFromEvent,
-  toggleBookmarkApi,
+  setBookmark,
   getClashes,
   getErrorMessage,
   resolveAssetUrl,
@@ -60,7 +61,7 @@ const CATEGORY_STYLES: Record<EventCategory, CategoryMeta> = {
     label: 'Cultural & Arts',
     headerBg: 'bg-orange-50/90 dark:bg-orange-950/35',
     badgeBg: 'bg-orange-600 text-white',
-    textColor: 'text-orange-700 dark:text-orange-300',
+    textColor: 'text-orange-800 dark:text-orange-300',
     Icon: Music2,
   },
   hardware: {
@@ -68,7 +69,7 @@ const CATEGORY_STYLES: Record<EventCategory, CategoryMeta> = {
     label: 'Hardware & FSAE',
     headerBg: 'bg-lime-50/90 dark:bg-lime-950/30',
     badgeBg: 'bg-lime-600 text-white',
-    textColor: 'text-lime-700 dark:text-lime-300',
+    textColor: 'text-lime-800 dark:text-lime-300',
     Icon: Wrench,
   },
   volunteering: {
@@ -84,15 +85,15 @@ const CATEGORY_STYLES: Record<EventCategory, CategoryMeta> = {
     label: 'Club Recruitments',
     headerBg: 'bg-sky-50/90 dark:bg-sky-950/35',
     badgeBg: 'bg-sky-600 text-white',
-    textColor: 'text-sky-700 dark:text-sky-300',
+    textColor: 'text-sky-800 dark:text-sky-300',
     Icon: Briefcase,
   },
   sports: {
     key: 'sports',
     label: 'Sports & Athletics',
     headerBg: 'bg-emerald-50/90 dark:bg-emerald-950/35',
-    badgeBg: 'bg-emerald-600 text-white',
-    textColor: 'text-emerald-700 dark:text-emerald-300',
+    badgeBg: 'bg-emerald-800 text-white',
+    textColor: 'text-emerald-800 dark:text-emerald-300',
     Icon: Trophy,
   },
 };
@@ -112,10 +113,12 @@ export default function EventsPage() {
   const [onlyHighPoints, setOnlyHighPoints] = useState(false);
   const [onlySaved, setOnlySaved] = useState(false);
   const [page, setPage] = useState(1);
+  const [savedCount, setSavedCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [totalEvents, setTotalEvents] = useState(0);
   const [isBannerVisible, setIsBannerVisible] = useState(true);
   const [selectedModalEvent, setSelectedModalEvent] = useState<CampusEvent | null>(null);
+  useSearchSelection<CampusEvent>('event', setSelectedModalEvent);
 
   const [clashPending, setClashPending] = useState<{
     eventId: string;
@@ -125,7 +128,7 @@ export default function EventsPage() {
   const [confirmingClash, setConfirmingClash] = useState(false);
 
   const clubFilterId = searchParams.get('club') || '';
-  const currentPoints = user?.points ?? 0;
+  const currentPoints = user?.verifiedPoints ?? 0;
   const requiredPoints = user?.requiredPoints ?? 100;
 
   const isOwnClubEvent = (evt: CampusEvent) =>
@@ -163,7 +166,9 @@ export default function EventsPage() {
     try {
       const { evRes, clubRows } = await fetchAllData();
       setEvents(evRes.events);
+      setSavedCount(evRes.savedCount);
       setTotalPages(evRes.totalPages);
+      if (page > evRes.totalPages) setPage(evRes.totalPages);
       setTotalEvents(evRes.total);
       setClubs(clubRows);
       setLoadError('');
@@ -172,7 +177,7 @@ export default function EventsPage() {
     } finally {
       setLoading(false);
     }
-  }, [fetchAllData]);
+  }, [fetchAllData, page]);
 
   useEffect(() => {
     let active = true;
@@ -180,7 +185,9 @@ export default function EventsPage() {
       .then(({ evRes, clubRows }) => {
         if (!active) return;
         setEvents(evRes.events);
+        setSavedCount(evRes.savedCount);
         setTotalPages(evRes.totalPages);
+        if (page > evRes.totalPages) setPage(evRes.totalPages);
         setTotalEvents(evRes.total);
         setClubs(clubRows);
         setLoadError('');
@@ -194,9 +201,8 @@ export default function EventsPage() {
     return () => {
       active = false;
     };
-  }, [fetchAllData]);
+  }, [fetchAllData, page]);
 
-  const savedCount = useMemo(() => events.filter((e) => e.isBookmarked).length, [events]);
   const liveEvent = useMemo(() => events.find((e) => e.isLiveNow) ?? null, [events]);
 
   const activeClubFilter = useMemo(
@@ -210,7 +216,9 @@ export default function EventsPage() {
     const nextState = !target.isBookmarked;
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, isBookmarked: nextState } : e)));
     try {
-      await toggleBookmarkApi(id);
+      await setBookmark(id, nextState);
+      setSavedCount((count) => count + (nextState ? 1 : -1));
+      if (onlySaved) await loadData();
       showToast(
         nextState ? 'Session saved to your bookmarks' : 'Removed from saved sessions',
         'info'
@@ -228,6 +236,7 @@ export default function EventsPage() {
   ) => {
     try {
       await registerForEvent(eventId, details);
+      setSelectedModalEvent(null);
       showToast('Registration confirmed and added to your calendar', 'success');
       await Promise.all([loadData(), refreshCounts(), refreshUser()]);
     } catch (err) {
@@ -254,6 +263,7 @@ export default function EventsPage() {
       });
       showToast('Registered with clash note added to your calendar', 'success');
       setClashPending(null);
+      setSelectedModalEvent(null);
       await Promise.all([loadData(), refreshCounts(), refreshUser()]);
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
@@ -265,6 +275,7 @@ export default function EventsPage() {
   const handleUnregister = async (eventId: string) => {
     try {
       await unregisterFromEvent(eventId);
+      setSelectedModalEvent(null);
       showToast('Registration cancelled', 'info');
       await Promise.all([loadData(), refreshCounts(), refreshUser()]);
     } catch (err) {
@@ -287,9 +298,9 @@ export default function EventsPage() {
       {/* Hero Banner */}
       <section className="relative flex flex-col md:flex-row md:items-center justify-between gap-4 lg:gap-6 pt-1">
         <div className="space-y-3 max-w-xl z-10 min-w-0">
-          {isBannerVisible && (
+          {isBannerVisible && liveEvent && (
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--accent-light)] text-[var(--accent)] border border-[var(--accent)]/20 text-xs font-medium max-w-full">
-              <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
+              <span className="w-2 h-2 rounded-full bg-[var(--action)] animate-pulse shrink-0" />
               <button
                 type="button"
                 onClick={() => liveEvent && setSelectedModalEvent(liveEvent)}
@@ -297,7 +308,7 @@ export default function EventsPage() {
               >
                 HAPPENING NOW:{' '}
                 <strong className="font-semibold">
-                  {liveEvent ? liveEvent.title : 'Robotics Open Lab @ Mech 102'}
+                  {liveEvent.title}
                 </strong>
               </button>
               <button
@@ -324,7 +335,7 @@ export default function EventsPage() {
         {/* Right-aligned seamless campus architectural artwork */}
         <div className="hidden md:block relative w-72 lg:w-[440px] h-36 lg:h-40 shrink-0 rounded-2xl overflow-hidden select-none pointer-events-none">
           <img
-            src="/campus.png"
+            src="/campus.webp"
             alt="BMSCE Campus"
             className="w-full h-full object-cover object-center opacity-90 dark:opacity-75"
           />
@@ -368,7 +379,7 @@ export default function EventsPage() {
                 }}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                   active
-                    ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                    ? 'bg-[#29252A] text-white dark:bg-[var(--action)] dark:text-white shadow-sm'
                     : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -418,7 +429,7 @@ export default function EventsPage() {
               }}
               className={`px-3.5 py-1.5 rounded-full border text-xs font-medium transition-colors ${
                 onlyAvailableSeats
-                  ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white border-transparent'
+                  ? 'bg-[#29252A] text-white dark:bg-[var(--action)] dark:text-white border-transparent'
                   : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -433,8 +444,8 @@ export default function EventsPage() {
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-medium transition-colors ${
                 onlyHighPoints
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-[var(--surface)] text-emerald-700 dark:text-emerald-400 border-[var(--border)] hover:bg-[var(--surface-secondary)]'
+                  ? 'bg-emerald-800 text-white border-emerald-600'
+                  : 'bg-[var(--surface)] text-emerald-800 dark:text-emerald-400 border-[var(--border)] hover:bg-[var(--surface-secondary)]'
               }`}
             >
               <Sparkles size={12} /> High Points (12+)
@@ -459,11 +470,11 @@ export default function EventsPage() {
         </div>
       ) : loadError ? (
         <div className="campus-card p-8 text-center space-y-3">
-          <p className="text-sm font-medium text-rose-600 dark:text-rose-400">{loadError}</p>
+          <p className="text-sm font-medium text-rose-800 dark:text-rose-400">{loadError}</p>
           <button
             type="button"
             onClick={() => void loadData()}
-            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-[var(--action)] text-white text-xs font-semibold"
           >
             Retry
           </button>
@@ -481,6 +492,7 @@ export default function EventsPage() {
               setOnlyAvailableSeats(false);
               setOnlyHighPoints(false);
               setOnlySaved(false);
+              setSearchParams({});
               setSearchQuery('');
               setPage(1);
             }}
@@ -501,7 +513,7 @@ export default function EventsPage() {
               const projected = event.projectedPoints ?? currentPoints + event.points;
               const posterSrc = resolveAssetUrl(event.posterUrl);
               const startTimeOnly = event.time.split(' - ')[0] || event.time;
-              const hasInlineClash = Boolean(event.clashWith);
+              const hasInlineClash = Boolean(user?.clashWarnings && event.clashWith);
               const clubLabel = event.department
                 ? `${event.club.toUpperCase()} // ${event.department.toUpperCase()}`
                 : event.club.toUpperCase();
@@ -523,14 +535,14 @@ export default function EventsPage() {
                         <CatIcon size={12} />
                       </span>
                       <span
-                        className={`text-[11px] font-mono font-bold tracking-wide truncate ${cat.textColor}`}
+                        className={`text-xs font-mono font-bold tracking-wide truncate ${cat.textColor}`}
                       >
                         {clubLabel}
                       </span>
                     </div>
 
                     <span
-                      className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                      className={`text-xs font-mono font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
                         isSoldOut
                           ? 'bg-zinc-500/20 text-zinc-700 dark:text-zinc-300'
                           : isLowSeats
@@ -558,7 +570,7 @@ export default function EventsPage() {
                     <div>
                       <div className="flex items-start gap-3">
                         <div className="w-11 h-12 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex flex-col items-center justify-center shrink-0">
-                          <span className="text-[9px] font-mono font-semibold text-[var(--text-secondary)] uppercase leading-none">
+                          <span className="text-xs font-mono font-semibold text-[var(--text-secondary)] uppercase leading-none">
                             {event.displayDate.month}
                           </span>
                           <span className="text-base font-display font-bold text-[var(--text-primary)] leading-tight mt-0.5">
@@ -568,7 +580,7 @@ export default function EventsPage() {
 
                         <div className="min-w-0 flex-1">
                           <h2 className="font-display font-bold text-[15px] leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors line-clamp-1">
-                            {event.title}
+                            <button type="button" className="text-left" onClick={(e) => { e.stopPropagation(); setSelectedModalEvent(event); }}>{event.title}</button>
                           </h2>
                           <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2 leading-relaxed">
                             {event.shortDesc}
@@ -578,7 +590,7 @@ export default function EventsPage() {
 
                       {/* Inline Clash Warning Banner */}
                       {hasInlineClash && event.clashWith && (
-                        <div className="mt-3 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] font-medium flex items-center gap-1.5">
+                        <div className="mt-3 px-3 py-2 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-medium flex items-center gap-1.5">
                           <AlertTriangle size={13} className="shrink-0" />
                           <span className="truncate">
                             Clashes with registered: {event.clashWith.title}
@@ -587,7 +599,7 @@ export default function EventsPage() {
                       )}
                     </div>
 
-                    <div className="mt-3.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <div className="mt-3.5 flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-400">
                       <Sparkles size={13} />
                       <span>
                         +{event.points} Pts (→ {projected}/{requiredPoints})
@@ -635,7 +647,7 @@ export default function EventsPage() {
                           type="button"
                           onClick={() => void handleUnregister(event.id)}
                           title="Registered — click to unregister"
-                          className="w-8 h-8 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors"
+                          className="w-8 h-8 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors"
                         >
                           <Check size={14} />
                         </button>
@@ -653,7 +665,7 @@ export default function EventsPage() {
                           type="button"
                           onClick={() => setSelectedModalEvent(event)}
                           title="Your club's event"
-                          className="px-2.5 h-8 rounded-full bg-[var(--surface-secondary)] text-[10px] font-mono font-semibold text-[var(--text-secondary)]"
+                          className="px-2.5 h-8 rounded-full bg-[var(--surface-secondary)] text-xs font-mono font-semibold text-[var(--text-secondary)]"
                         >
                           Host
                         </button>
@@ -662,7 +674,7 @@ export default function EventsPage() {
                           type="button"
                           onClick={() => setSelectedModalEvent(event)}
                           title="View & register"
-                          className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--accent)] hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                          className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--action)] hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
                         >
                           <ArrowRight size={14} />
                         </button>
@@ -707,7 +719,8 @@ export default function EventsPage() {
         event={selectedModalEvent}
         onClose={() => setSelectedModalEvent(null)}
         onConfirmRegistration={handleConfirmRegistration}
-        hasClash={Boolean(selectedModalEvent?.clashWith)}
+        onUnregister={handleUnregister}
+        hasClash={Boolean(user?.clashWarnings && selectedModalEvent?.clashWith)}
       />
 
       {/* Clash Override Confirmation */}

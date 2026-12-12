@@ -31,14 +31,14 @@ app.use("/api", routes);
 app.use("/api", (_req, res) => res.status(404).json({ message: "Route not found" }));
 app.use(errorHandler);
 
-const server = app.listen(env.PORT, () =>
-  console.log(`Campusly API running on http://localhost:${env.PORT}/api`)
+export const server = app.listen(env.PORT, () =>
+  console.log(`Campusly API running on http://localhost:${(server.address() as import("node:net").AddressInfo).port}/api`)
 );
 
 const shutdown = async () => {
-  server.close();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
   await prisma.$disconnect();
   process.exit(0);
 };
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

@@ -102,7 +102,6 @@ model Club {
   summary           String
   about             String   @default("")
   department        String
-  recruitmentStatus String   @default("open")
   isRecruiting      Boolean  @default(true)
   slotsAvailable    Int?
   established       Int?
@@ -170,6 +169,7 @@ model Registration {
   name            String?
   teamName        String?
   reminderEnabled Boolean  @default(false)
+  savedReminder Reminder?
   createdAt       DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
@@ -199,6 +199,8 @@ model Activity {
   status          ActivityStatus @default(pending)
   proofUrl        String?
   proofMime       String?
+  submittedAt     DateTime?      @default(now())
+  certificate     IssuedCertificate?
   rejectionReason String?
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   event           Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
@@ -208,9 +210,18 @@ model Activity {
   @@index([status])
 }
 
+// Keep PDF bytes out of the activity queries used by calendars and directories.
+model IssuedCertificate {
+  activityId String   @id
+  pdf        Bytes
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+}
+
 model Reminder {
   id         String           @id @default(cuid())
   userId     String
+  registrationId String? @unique
+  registration Registration? @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   title      String
   category   ReminderCategory
   timeNotice String
@@ -238,7 +249,7 @@ model Squad {
 
 model Stall {
   id              String        @id @default(cuid())
-  stallNumber     String        @default("01")
+  stallNumber     String        @unique @default(dbgenerated("nextval('stall_number_seq'::regclass)::text"))
   festTitle       String        @default("Protocol Week 2027")
   festDateRange   String        @default("15 – 19 July")
   name            String

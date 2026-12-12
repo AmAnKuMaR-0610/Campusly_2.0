@@ -53,8 +53,8 @@ export const register: RequestHandler = async (req, res) => {
       data: { ...body, password: await bcrypt.hash(body.password, 10) }, // role is always STUDENT here
     });
     res.status(201).json({ token: signToken({ id: user.id, role: user.role }), user: await publicUser(user) });
-  } catch (e: any) {
-    if (e?.code === "P2002") throw new HttpError(409, "An account with this email or USN already exists");
+  } catch (e) {
+    if (e instanceof Error && "code" in e && e.code === "P2002") throw new HttpError(409, "An account with this email or USN already exists");
     throw e;
   }
 };
@@ -122,8 +122,8 @@ export const updateMe: RequestHandler = async (req, res) => {
   try {
     const user = await prisma.user.update({ where: { id: req.user!.id }, data: nextData });
     res.json({ user: await publicUser(user) });
-  } catch (e: any) {
-    if (e?.code === "P2002") throw new HttpError(409, "That USN is already taken by another account");
+  } catch (e) {
+    if (e instanceof Error && "code" in e && e.code === "P2002") throw new HttpError(409, "That USN is already taken by another account");
     throw e;
   }
 };

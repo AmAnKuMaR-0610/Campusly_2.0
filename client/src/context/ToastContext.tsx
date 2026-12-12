@@ -11,6 +11,8 @@ interface ToastItem {
 }
 
 interface ToastContextValue {
+  toasts: ToastItem[];
+  dismiss: (id: string) => void;
   showToast: (message: string, type?: ToastType) => void;
 }
 
@@ -34,8 +36,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [dismiss]
   );
 
-  const value = useMemo(() => ({ showToast }), [showToast]);
+  const value = useMemo(() => ({ showToast, toasts, dismiss }), [showToast, toasts, dismiss]);
 
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <ToastList />
+    </ToastContext.Provider>
+  );
+}
+
+export function ToastList() {
+  const { toasts, dismiss } = useToast();
   const styles: Record<ToastType, { bg: string; icon: typeof Info }> = {
     success: { bg: 'bg-emerald-50 text-emerald-950 border-emerald-600', icon: CheckCircle2 },
     error: { bg: 'bg-rose-50 text-rose-950 border-rose-600', icon: XCircle },
@@ -44,8 +56,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ToastContext.Provider value={value}>
-      {children}
       <div
         aria-live="polite"
         className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none no-print"
@@ -70,7 +80,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           );
         })}
       </div>
-    </ToastContext.Provider>
   );
 }
 

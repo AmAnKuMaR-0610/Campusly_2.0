@@ -1,23 +1,25 @@
+import { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
-import EventsPage from './pages/EventsPage';
-import ClubsPage from './pages/ClubsPage';
-import StallsPage from './pages/StallsPage';
-import CalendarPage from './pages/CalendarPage';
-import PortfolioPage from './pages/PortfolioPage';
-import RemindersPage from './pages/RemindersPage';
-import FindTeammatePage from './pages/FindTeammatePage';
-import CoordinatorPage from './pages/CoordinatorPage';
-import ProctorPage from './pages/ProctorPage';
-import ProctorActivitiesPage from './pages/ProctorActivitiesPage';
-import ProctorStudentsPage from './pages/ProctorStudentsPage';
-import ProctorCoordinatorsPage from './pages/ProctorCoordinatorsPage';
 import LoginPage from './pages/LoginPage';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { DashboardProvider } from './context/DashboardContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleRoute from './components/RoleRoute';
+
+const EventsPage = lazy(() => import('./pages/EventsPage'));
+const ClubsPage = lazy(() => import('./pages/ClubsPage'));
+const StallsPage = lazy(() => import('./pages/StallsPage'));
+const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const PortfolioPage = lazy(() => import('./pages/PortfolioPage'));
+const RemindersPage = lazy(() => import('./pages/RemindersPage'));
+const FindTeammatePage = lazy(() => import('./pages/FindTeammatePage'));
+const CoordinatorPage = lazy(() => import('./pages/CoordinatorPage'));
+const ProctorPage = lazy(() => import('./pages/ProctorPage'));
+const ProctorActivitiesPage = lazy(() => import('./pages/ProctorActivitiesPage'));
+const ProctorStudentsPage = lazy(() => import('./pages/ProctorStudentsPage'));
+const ProctorCoordinatorsPage = lazy(() => import('./pages/ProctorCoordinatorsPage'));
 
 export default function App() {
   return (

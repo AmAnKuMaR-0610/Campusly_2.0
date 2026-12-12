@@ -1,4 +1,6 @@
-import { useEffect, useState, useCallback } from 'react';
+import Dialog from '../components/Dialog';
+import { useSearchSelection } from '../utils/useSearchSelection';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -56,15 +58,15 @@ function clubHeaderStyle(category: string) {
     return {
       bg: 'bg-orange-50/90 dark:bg-orange-950/35',
       badgeBg: 'bg-orange-600 text-white',
-      text: 'text-orange-700 dark:text-orange-300',
+      text: 'text-orange-800 dark:text-orange-300',
       Icon: Palette,
     };
   }
   if (c.includes('media')) {
     return {
       bg: 'bg-emerald-50/90 dark:bg-emerald-950/35',
-      badgeBg: 'bg-emerald-600 text-white',
-      text: 'text-emerald-700 dark:text-emerald-300',
+      badgeBg: 'bg-emerald-800 text-white',
+      text: 'text-emerald-800 dark:text-emerald-300',
       Icon: Video,
     };
   }
@@ -72,7 +74,7 @@ function clubHeaderStyle(category: string) {
     return {
       bg: 'bg-amber-50/90 dark:bg-amber-950/35',
       badgeBg: 'bg-amber-600 text-white',
-      text: 'text-amber-700 dark:text-amber-300',
+      text: 'text-amber-900 dark:text-amber-300',
       Icon: Drama,
     };
   }
@@ -80,7 +82,7 @@ function clubHeaderStyle(category: string) {
     return {
       bg: 'bg-lime-50/90 dark:bg-lime-950/30',
       badgeBg: 'bg-lime-600 text-white',
-      text: 'text-lime-700 dark:text-lime-300',
+      text: 'text-lime-800 dark:text-lime-300',
       Icon: Wrench,
     };
   }
@@ -111,9 +113,13 @@ export default function ClubsPage() {
 
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
   const [clubEvents, setClubEvents] = useState<CampusEvent[]>([]);
+  const [detailError, setDetailError] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
 
+  const listRequest = useRef<symbol | null>(null);
   const loadClubs = useCallback(async () => {
+    const requestId = Symbol();
+    listRequest.current = requestId;
     setLoading(true);
     try {
       const res = await fetchClubsFiltered({
@@ -121,13 +127,14 @@ export default function ClubsPage() {
         auditionsOpen,
         search,
       });
+      if (requestId !== listRequest.current) return;
       setClubs(res.clubs);
       setTotalClubs(res.total ?? res.clubs.length);
       setError('');
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (requestId === listRequest.current) setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (requestId === listRequest.current) setLoading(false);
     }
   }, [selectedCategory, auditionsOpen, search]);
 
@@ -135,24 +142,18 @@ export default function ClubsPage() {
     const t = setTimeout(() => {
       void loadClubs();
     }, 150);
-    return () => clearTimeout(t);
-  }, [loadClubs]);
-
-  useEffect(() => {
-    if (!selectedClub) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedClub(null);
+    return () => {
+      clearTimeout(t);
+      listRequest.current = null;
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selectedClub]);
+  }, [loadClubs]);
 
   const canToggleRecruitment = (club: Club) =>
     user?.role === 'COORDINATOR' && user.coordinatorClubId === club.id;
 
   const handleToggleRecruitment = async (club: Club, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const current = club.isRecruiting ?? club.recruitmentStatus !== 'closed';
+    const current = club.isRecruiting;
     const next = !current;
     setTogglingClubId(club.id);
     try {
@@ -170,19 +171,29 @@ export default function ClubsPage() {
     }
   };
 
-  const openDossier = async (club: Club) => {
-    setSelectedClub(club);
+  const openDossier = useCallback((club: Club) => {
+    setClubEvents([]);
     setDetailLoading(true);
-    try {
-      const data = await fetchClubDetail(club.id);
-      setSelectedClub(data.club);
-      setClubEvents(data.events);
-    } catch {
-      setClubEvents([]);
-    } finally {
-      setDetailLoading(false);
-    }
-  };
+    setDetailError('');
+    setSelectedClub(club);
+  }, []);
+  useSearchSelection<Club>('club', openDossier);
+
+  const selectedId = selectedClub?.id;
+  useEffect(() => {
+    if (!selectedId) return;
+    const request = new AbortController();
+    fetchClubDetail(selectedId, request.signal)
+      .then((data) => {
+        if (!request.signal.aborted) {
+          setSelectedClub(data.club);
+          setClubEvents(data.events);
+        }
+      })
+      .catch((err) => { if (!request.signal.aborted) setDetailError(getErrorMessage(err)); })
+      .finally(() => { if (!request.signal.aborted) setDetailLoading(false); });
+    return () => request.abort();
+  }, [selectedId]);
 
   return (
     <div className="space-y-6 pb-12">
@@ -222,8 +233,8 @@ export default function ClubsPage() {
             onClick={() => setAuditionsOpen((p) => !p)}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${
               auditionsOpen
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-[var(--surface)] text-emerald-700 dark:text-emerald-400 border-[var(--border)] hover:bg-[var(--surface-secondary)]'
+                ? 'bg-emerald-800 text-white border-emerald-600'
+                : 'bg-[var(--surface)] text-emerald-800 dark:text-emerald-400 border-[var(--border)] hover:bg-[var(--surface-secondary)]'
             }`}
           >
             <Sparkles size={13} /> Auditions Open
@@ -236,7 +247,7 @@ export default function ClubsPage() {
                 setEditingClub(null);
                 setIsClubFormOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-semibold shadow-sm hover:opacity-95 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--action)] text-white text-xs font-semibold shadow-sm hover:opacity-95 whitespace-nowrap shrink-0"
             >
               <Plus size={13} /> Create Club
             </button>
@@ -255,7 +266,7 @@ export default function ClubsPage() {
               onClick={() => setSelectedCategory(key)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                 active
-                  ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                  ? 'bg-[#29252A] text-white dark:bg-[var(--action)] dark:text-white shadow-sm'
                   : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -279,11 +290,11 @@ export default function ClubsPage() {
         </div>
       ) : error ? (
         <div className="campus-card p-8 text-center space-y-3">
-          <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">{error}</p>
+          <p className="text-sm text-rose-800 dark:text-rose-400 font-medium">{error}</p>
           <button
             type="button"
             onClick={() => void loadClubs()}
-            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-[var(--action)] text-white text-xs font-semibold"
           >
             Retry
           </button>
@@ -300,7 +311,7 @@ export default function ClubsPage() {
           {clubs.map((club) => {
             const style = clubHeaderStyle(club.category);
             const HeaderIcon = style.Icon;
-            const isRecruiting = club.isRecruiting ?? club.recruitmentStatus !== 'closed';
+            const isRecruiting = club.isRecruiting;
             const canToggle = canToggleRecruitment(club);
             const flagships = club.flagshipFests ?? [];
 
@@ -321,7 +332,7 @@ export default function ClubsPage() {
                       <HeaderIcon size={12} />
                     </span>
                     <span
-                      className={`text-[11px] font-mono font-bold uppercase tracking-wide truncate ${style.text}`}
+                      className={`text-xs font-mono font-bold uppercase tracking-wide truncate ${style.text}`}
                     >
                       {club.category}
                     </span>
@@ -329,9 +340,9 @@ export default function ClubsPage() {
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span
-                      className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                         isRecruiting
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          ? 'bg-emerald-500/15 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
                           : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]'
                       }`}
                     >
@@ -349,7 +360,7 @@ export default function ClubsPage() {
                             ? 'Click to close recruiting'
                             : 'Click to open recruiting'
                         }
-                        className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] text-[10px] font-mono font-semibold disabled:opacity-50"
+                        className="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] text-xs font-mono font-semibold disabled:opacity-50"
                       >
                         {togglingClubId === club.id ? '...' : isRecruiting ? 'Pause' : 'Open'}
                       </button>
@@ -422,7 +433,7 @@ export default function ClubsPage() {
                     <button
                       type="button"
                       aria-label={`Open ${club.name} dossier`}
-                      className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                      className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--action)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
                     >
                       <ArrowRight size={14} />
                     </button>
@@ -436,9 +447,9 @@ export default function ClubsPage() {
 
       {/* Club Dossier Drawer/Modal */}
       {selectedClub && (
-        <div
+        <Dialog label="Club details"
           className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setSelectedClub(null)}
+          onDismiss={() => setSelectedClub(null)}
         >
           <div
             className="w-full max-w-2xl max-h-[88vh] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl overflow-hidden flex flex-col"
@@ -468,7 +479,7 @@ export default function ClubsPage() {
                       {selectedClub.code}
                     </div>
                     <div>
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-white/80">
+                      <span className="text-xs font-mono uppercase tracking-wider text-white/80">
                         {selectedClub.category} • {selectedClub.department}
                       </span>
                       <h2 className="font-display text-2xl font-extrabold text-white mt-0.5">
@@ -488,7 +499,7 @@ export default function ClubsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {selectedClub.leadCoordinator?.name && (
                   <div className="p-3.5 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] space-y-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                    <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
                       Student Lead
                     </span>
                     <p className="font-semibold text-[var(--text-primary)]">
@@ -501,7 +512,7 @@ export default function ClubsPage() {
                 )}
                 {selectedClub.facultyAdvisor?.name && (
                   <div className="p-3.5 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] space-y-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                    <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
                       Faculty Advisor
                     </span>
                     <p className="font-semibold text-[var(--text-primary)]">
@@ -548,7 +559,9 @@ export default function ClubsPage() {
 
                 {detailLoading ? (
                   <p className="text-xs text-[var(--text-secondary)]">Loading sessions...</p>
-                ) : clubEvents.length === 0 ? (
+                ) : detailError ? (
+                <p role="alert">{detailError} Close and reopen to retry.</p>
+              ) : clubEvents.length === 0 ? (
                   <p className="text-xs text-[var(--text-secondary)]">
                     No upcoming approved sessions currently scheduled.
                   </p>
@@ -563,7 +576,7 @@ export default function ClubsPage() {
                           <p className="font-semibold text-xs text-[var(--text-primary)] truncate">
                             {ev.title}
                           </p>
-                          <p className="text-[11px] text-[var(--text-secondary)] flex items-center gap-2 mt-0.5">
+                          <p className="text-xs text-[var(--text-secondary)] flex items-center gap-2 mt-0.5">
                             <span className="inline-flex items-center gap-1">
                               <Calendar size={11} /> {ev.displayDate.month} {ev.displayDate.day} •{' '}
                               {ev.time.split(' - ')[0]}
@@ -573,7 +586,7 @@ export default function ClubsPage() {
                             </span>
                           </p>
                         </div>
-                        <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <span className="text-xs font-mono font-semibold text-emerald-800 dark:text-emerald-300 shrink-0">
                           +{ev.points} Pts
                         </span>
                       </div>
@@ -583,7 +596,7 @@ export default function ClubsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <ClubFormModal

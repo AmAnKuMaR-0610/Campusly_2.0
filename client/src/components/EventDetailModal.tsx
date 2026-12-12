@@ -1,3 +1,4 @@
+import Dialog from './Dialog';
 import { useState } from 'react';
 import {
   X,
@@ -23,12 +24,14 @@ interface EventDetailModalProps {
     details: { usn: string; name: string; teamName?: string }
   ) => void | Promise<void>;
   hasClash: boolean;
+  onUnregister: (id: string) => Promise<void>;
 }
 
 export default function EventDetailModal({
   event,
   onClose,
   onConfirmRegistration,
+  onUnregister,
   hasClash,
 }: EventDetailModalProps) {
   const [activeTab, setActiveTab] = useState<'details' | 'register'>('details');
@@ -60,16 +63,15 @@ export default function EventDetailModal({
         name: name.trim(),
         teamName: teamName.trim() || undefined,
       });
-      onClose();
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div
+    <Dialog label="Event details and registration"
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
+      onDismiss={onClose}
     >
       <div
         className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
@@ -77,7 +79,7 @@ export default function EventDetailModal({
       >
         {/* Club-Themed / Poster Header */}
         <div
-          className={`relative bg-gradient-to-br ${
+          className={`relative bg-slate-900 bg-gradient-to-br bg-blend-multiply ${
             event.clubTheme?.themeKey && event.clubTheme.themeKey !== 'default'
               ? clubTheme.gradientClass
               : event.posterBg
@@ -182,7 +184,7 @@ export default function EventDetailModal({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-3 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)]">
-                  <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)] uppercase block">
+                  <span className="text-xs font-mono font-bold text-[var(--text-secondary)] uppercase block">
                     Availability
                   </span>
                   <span className="text-sm sm:text-base font-bold font-mono text-[var(--text-primary)] mt-0.5 block">
@@ -190,15 +192,15 @@ export default function EventDetailModal({
                   </span>
                 </div>
                 <div className="p-3 border border-emerald-500/30 rounded-xl bg-emerald-500/12">
-                  <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 uppercase block">
+                  <span className="text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300 uppercase block">
                     Activity Score
                   </span>
-                  <span className="text-sm sm:text-base font-bold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5 flex items-center gap-1">
+                  <span className="text-sm sm:text-base font-bold font-mono text-emerald-800 dark:text-emerald-300 mt-0.5 flex items-center gap-1">
                     <Sparkles size={14} /> +{event.points} Pts
                   </span>
                 </div>
                 <div className="p-3 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)]">
-                  <span className="text-[10px] font-mono font-bold text-[var(--text-secondary)] uppercase block">
+                  <span className="text-xs font-mono font-bold text-[var(--text-secondary)] uppercase block">
                     Entry
                   </span>
                   <span className="text-sm sm:text-base font-bold font-mono text-[var(--text-primary)] mt-0.5 block truncate">
@@ -213,7 +215,7 @@ export default function EventDetailModal({
                     <AlertTriangle size={14} />
                     <span>TIMING OVERLAP DETECTED</span>
                   </div>
-                  <p className="text-[11px] leading-relaxed">
+                  <p className="text-xs leading-relaxed">
                     This event clashes with your existing schedule on {event.displayDate.month}{' '}
                     {event.displayDate.day}. You will be asked to confirm if you proceed.
                   </p>
@@ -259,7 +261,7 @@ export default function EventDetailModal({
                         <span className="font-bold text-[var(--text-primary)]">
                           {c.name} ({c.role})
                         </span>
-                        <span className="font-mono text-[var(--text-secondary)] text-[11px] mt-0.5">
+                        <span className="font-mono text-[var(--text-secondary)] text-xs mt-0.5">
                           {c.contact}
                         </span>
                       </div>
@@ -280,7 +282,7 @@ export default function EventDetailModal({
                 </div>
               ) : event.isRegistered ? (
                 <div className="text-center py-8 space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center border border-emerald-500/30">
+                  <div className="w-12 h-12 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 mx-auto flex items-center justify-center border border-emerald-500/30">
                     <CheckCircle2 size={24} />
                   </div>
                   <h3 className="font-bold text-lg text-[var(--text-primary)]">
@@ -297,13 +299,12 @@ export default function EventDetailModal({
                     onClick={async () => {
                       setIsSubmitting(true);
                       try {
-                        await onConfirmRegistration(event.id, { usn, name });
-                        onClose();
+                        await onUnregister(event.id);
                       } finally {
                         setIsSubmitting(false);
                       }
                     }}
-                    className="text-xs font-mono text-rose-600 dark:text-rose-400 hover:underline font-bold mt-2 disabled:opacity-60"
+                    className="text-xs font-mono text-rose-800 dark:text-rose-400 hover:underline font-bold mt-2 disabled:opacity-60"
                   >
                     {isSubmitting ? 'Cancelling…' : 'Cancel Registration'}
                   </button>
@@ -329,8 +330,8 @@ export default function EventDetailModal({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-mono font-bold mb-1">Student Name</label>
-                      <input
+                      <label htmlFor="eventdetailmodal-student-name" className="block text-xs font-mono font-bold mb-1">Student Name</label>
+                      <input id="eventdetailmodal-student-name"
                         type="text"
                         required
                         value={name}
@@ -339,8 +340,8 @@ export default function EventDetailModal({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-mono font-bold mb-1">USN</label>
-                      <input
+                      <label htmlFor="eventdetailmodal-usn" className="block text-xs font-mono font-bold mb-1">USN</label>
+                      <input id="eventdetailmodal-usn"
                         type="text"
                         placeholder="1BM22CS142"
                         value={usn}
@@ -351,8 +352,8 @@ export default function EventDetailModal({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-mono font-bold mb-1">College Email</label>
-                    <input
+                    <label htmlFor="eventdetailmodal-college-email" className="block text-xs font-mono font-bold mb-1">College Email</label>
+                    <input id="eventdetailmodal-college-email"
                       type="email"
                       disabled
                       value={user?.email ?? ''}
@@ -362,10 +363,10 @@ export default function EventDetailModal({
 
                   {event.eligibility.toLowerCase().includes('team') && (
                     <div>
-                      <label className="block text-xs font-mono font-bold mb-1">
+                      <label htmlFor="eventdetailmodal-team-name-optional" className="block text-xs font-mono font-bold mb-1">
                         Team Name (Optional)
                       </label>
-                      <input
+                      <input id="eventdetailmodal-team-name-optional"
                         type="text"
                         placeholder="e.g. ByteForce"
                         value={teamName}
@@ -375,15 +376,15 @@ export default function EventDetailModal({
                     </div>
                   )}
 
-                  <div className="p-3 bg-[var(--surface-secondary)] border border-[var(--border)] rounded-xl text-[11px] font-mono text-[var(--text-secondary)] flex items-center gap-2">
-                    <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <div className="p-3 bg-[var(--surface-secondary)] border border-[var(--border)] rounded-xl text-xs font-mono text-[var(--text-secondary)] flex items-center gap-2">
+                    <ShieldCheck size={14} className="text-emerald-800 dark:text-emerald-300 shrink-0" />
                     <span>Instant seat reservation &amp; reminder synced to your Campusly calendar.</span>
                   </div>
 
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full bg-[var(--accent)] hover:opacity-95 text-white font-mono text-xs font-bold py-3 px-4 rounded-full transition-all disabled:opacity-60"
+                    className="w-full bg-[var(--action)] hover:opacity-95 text-white font-mono text-xs font-bold py-3 px-4 rounded-full transition-all disabled:opacity-60"
                   >
                     {isSubmitting ? 'Securing Slot…' : `Confirm Registration • ${event.entryFee}`}
                   </button>
@@ -405,10 +406,10 @@ export default function EventDetailModal({
               onClick={() => setActiveTab('register')}
               className={`font-mono text-xs font-bold py-2.5 px-5 rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                 event.isRegistered
-                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  ? 'bg-emerald-800 text-white hover:bg-emerald-700'
                   : isSoldOut
                   ? 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] cursor-not-allowed'
-                  : 'bg-[var(--accent)] text-white hover:opacity-95'
+                  : 'bg-[var(--action)] text-white hover:opacity-95'
               }`}
             >
               {isOwnClubEvent
@@ -422,6 +423,6 @@ export default function EventDetailModal({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 }

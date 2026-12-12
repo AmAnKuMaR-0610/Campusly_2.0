@@ -11,7 +11,7 @@ export const unifiedSearch: RequestHandler = async (req, res) => {
   const [events, clubs, stalls] = await Promise.all([
     prisma.event.findMany({
       where: {
-        status: "APPROVED",
+        status: "APPROVED", completed: false, endTime: { gt: new Date() },
         OR: [
           { title: { contains: raw, mode: "insensitive" } },
           { shortDesc: { contains: raw, mode: "insensitive" } },
@@ -48,7 +48,7 @@ export const unifiedSearch: RequestHandler = async (req, res) => {
         code: true,
         department: true,
         category: true,
-        recruitmentStatus: true,
+        isRecruiting: true,
       },
     }),
     prisma.stall.findMany({

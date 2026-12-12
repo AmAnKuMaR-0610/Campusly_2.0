@@ -107,7 +107,7 @@ export default function RemindersPage() {
             )}
           </div>
           <p className="text-xs text-[var(--text-secondary)] font-mono mt-1">
-            Registration confirmations, upcoming event check-ins, and schedule collision warnings.
+            Registration confirmations, saved event reminders, and schedule collision warnings.
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export default function RemindersPage() {
             onClick={markAllAsRead}
             className="px-4 py-2 text-xs font-semibold campus-btn-secondary rounded-full flex items-center gap-1.5 self-start sm:self-auto"
           >
-            <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" /> Mark All as Read
+            <CheckCircle2 size={13} className="text-emerald-800 dark:text-emerald-300" /> Mark All as Read
           </button>
         )}
       </div>
@@ -153,7 +153,7 @@ export default function RemindersPage() {
       )}
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-600 dark:text-rose-300 font-bold flex justify-between">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-800 dark:text-rose-300 font-bold flex justify-between">
           <span>Could not load reminders: {error}</span>
           <button onClick={loadReminders} className="underline">
             Retry
@@ -167,7 +167,7 @@ export default function RemindersPage() {
             <div className="campus-card p-8 text-center text-[var(--text-secondary)] font-mono text-sm">
               {activeFilter === 'unread'
                 ? 'No unread reminders right now.'
-                : 'No reminders yet. Register for an event to receive check-in alerts!'}
+                : 'No reminders yet. Register for an event to receive an in-app confirmation!'}
             </div>
           ) : (
             filteredReminders.map((item) => (
@@ -175,16 +175,16 @@ export default function RemindersPage() {
                 key={item.id}
                 onClick={() => toggleReadStatus(item.id)}
                 className={`p-4 campus-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer ${
-                  item.isRead ? 'opacity-75' : 'border-[var(--accent)]/40'
+                  item.isRead ? 'border-[var(--border)]' : 'border-[var(--accent)]/40'
                 }`}
               >
                 <div className="flex items-start gap-3.5">
                   <div
                     className={`p-2 rounded-xl border border-[var(--border)] shrink-0 ${
                       item.category === 'urgent'
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        ? 'bg-amber-500/15 text-amber-900 dark:text-amber-300'
                         : item.category === 'portfolio'
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                         : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
                     }`}
                   >
@@ -206,7 +206,7 @@ export default function RemindersPage() {
                             : 'text-[var(--text-primary)]'
                         }`}
                       >
-                        {item.title}
+                        <button type="button" className="text-left" aria-pressed={item.isRead} onClick={(e) => { e.stopPropagation(); void toggleReadStatus(item.id); }}>{item.title}</button>
                       </h3>
                       {!item.isRead && (
                         <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
@@ -226,14 +226,14 @@ export default function RemindersPage() {
                   className="flex items-center gap-2 shrink-0 self-end sm:self-center"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 border border-[var(--border)] rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)]">
+                  <span className="text-xs font-mono font-bold px-2.5 py-0.5 border border-[var(--border)] rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)]">
                     {item.timeNotice}
                   </span>
                   <button
                     type="button"
                     onClick={() => deleteReminder(item.id)}
                     title="Dismiss notification"
-                    className="p-1.5 border border-[var(--border)] rounded-lg text-[var(--text-secondary)] hover:border-rose-500 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
+                    className="p-1.5 border border-[var(--border)] rounded-lg text-[var(--text-secondary)] hover:border-rose-500 hover:bg-rose-500/10 hover:text-rose-800 dark:hover:text-rose-400 transition-colors"
                   >
                     <Trash2 size={13} />
                   </button>

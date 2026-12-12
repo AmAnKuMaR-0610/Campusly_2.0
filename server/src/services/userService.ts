@@ -67,7 +67,7 @@ export async function publicUser(u: {
     clashWarnings: u.clashWarnings,
     verifiedPoints: vPts,
     pendingPoints: pPts,
-    points: vPts + pPts,
+    points: vPts,
     requiredPoints: target,
   };
 }

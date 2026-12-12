@@ -1,3 +1,4 @@
+import Dialog from './Dialog';
 import { useEffect, useState } from 'react';
 import { X, Users, Award, CheckCircle2 } from 'lucide-react';
 import type { CampusEvent, EventRegistrationRecord } from '../types';
@@ -58,14 +59,15 @@ function EventRegistrationsDialog({
     };
   }, [event.id]);
 
-  const hasStarted = new Date(`${event.startTimeIso}+05:30`) <= new Date();
+  const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
+  const canComplete = event.status === 'APPROVED' && new Date(event.endTimeIso) <= new Date();
 
   const handleComplete = async () => {
     setCompleting(true);
     try {
-      const res = await completeEventApi(event.id);
+      const res = await completeEventApi(event.id, attendeeIds);
       showToast(
-        `Event marked complete! Awarded +${res.points} pts to ${res.awarded} registered student(s).`,
+        `Issued ${res.awarded} certificate${res.awarded === 1 ? '' : 's'} and awarded ${res.points} points per attendee.`,
         'success'
       );
       onCompleted(event.id);
@@ -77,9 +79,9 @@ function EventRegistrationsDialog({
   };
 
   return (
-    <div
+    <Dialog label="Event roster"
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
+      onDismiss={onClose}
     >
       <div
         className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
@@ -97,7 +99,7 @@ function EventRegistrationsDialog({
               {event.title}
             </p>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-full campus-btn-secondary"
           >
@@ -111,7 +113,7 @@ function EventRegistrationsDialog({
               Loading registrations…
             </div>
           ) : error ? (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-800 dark:text-rose-300">
               {error}
             </div>
           ) : rows.length === 0 ? (
@@ -129,7 +131,7 @@ function EventRegistrationsDialog({
                     <span className="font-bold text-[var(--text-primary)]">
                       {idx + 1}. {r.name}
                     </span>
-                    <div className="font-mono text-[11px] text-[var(--text-secondary)] flex flex-wrap gap-2 mt-0.5">
+                    <div className="font-mono text-xs text-[var(--text-secondary)] flex flex-wrap gap-2 mt-0.5">
                       <span>{r.usn ?? 'No USN'}</span>
                       <span>•</span>
                       <span>{r.email}</span>
@@ -144,8 +146,17 @@ function EventRegistrationsDialog({
                       )}
                     </div>
                   </div>
+                  {canComplete && !event.completed && (
+                    <label className="flex items-center gap-2 font-semibold">
+                      <input type="checkbox" disabled={completing} checked={attendeeIds.includes(r.id)}
+                        aria-label={`Confirm attendance for ${r.name}`}
+                        onChange={() => setAttendeeIds((ids) => ids.includes(r.id)
+                          ? ids.filter((id) => id !== r.id) : [...ids, r.id])} />
+                      Attended
+                    </label>
+                  )}
                   {r.teamName && (
-                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 border border-[var(--border)] rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)] shrink-0 self-start sm:self-center">
+                    <span className="text-xs font-mono font-bold px-2.5 py-0.5 border border-[var(--border)] rounded-full bg-[var(--surface-secondary)] text-[var(--text-primary)] shrink-0 self-start sm:self-center">
                       Team: {r.teamName}
                     </span>
                   )}
@@ -156,24 +167,24 @@ function EventRegistrationsDialog({
         </div>
 
         <div className="px-5 py-3.5 bg-[var(--surface-secondary)]/60 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-[11px] font-mono text-[var(--text-secondary)]">
+          <div className="text-xs font-mono text-[var(--text-secondary)]">
             {event.completed
-              ? 'Activity points have been awarded for this event.'
-              : hasStarted
-              ? `Completing awards +${event.points} verified AICTE points to all registered students.`
-              : 'Points can be awarded once the event start time has arrived.'}
+              ? 'Attendance and activity points have been recorded.'
+              : canComplete
+              ? `Selected attendees receive a certificate and ${event.points} points each. Selected: ${attendeeIds.length}.`
+              : 'Points can be awarded after an approved event ends.'}
           </div>
 
           {event.completed ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold shrink-0">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold shrink-0">
               <CheckCircle2 size={14} /> Completed
             </span>
           ) : (
             <button
               type="button"
-              disabled={!hasStarted || completing}
+              disabled={!canComplete || completing || !attendeeIds.length}
               onClick={handleComplete}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-mono font-bold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+              className="px-4 py-2 bg-emerald-800 hover:bg-emerald-700 text-white rounded-full text-xs font-mono font-bold flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
             >
               <Award size={14} />
               {completing ? 'Awarding…' : `Mark Complete (+${event.points} pts)`}
@@ -181,6 +192,6 @@ function EventRegistrationsDialog({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

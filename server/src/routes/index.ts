@@ -1,3 +1,4 @@
+import { prisma } from "../config/db";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { optionalAuth, requireAuth, requireRole } from "../middleware/auth";
@@ -18,6 +19,15 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHea
 
 r.get("/health", (_req, res) => res.json({ status: "ok" }));
 r.get("/search", optionalAuth, searchCtrl.unifiedSearch);
+
+r.get("/ready", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ready" });
+  } catch {
+    res.status(503).json({ status: "database unavailable" });
+  }
+});
 
 // Auth
 r.post("/auth/register", authLimiter, auth.register);
@@ -68,6 +78,7 @@ r.delete("/activities/:id", requireAuth, act.remove);
 // Stalls
 r.get("/stalls", stall.list);
 r.get("/stalls/mine", requireAuth, stall.mine);
+r.get("/stalls/:id", stall.get);
 r.post("/stalls", requireAuth, uploadPosterMiddleware, stall.create);
 r.delete("/stalls/:id", requireAuth, stall.remove);
 
@@ -80,6 +91,7 @@ r.delete("/reminders/:id", requireAuth, rem.remove);
 // Find Teammate
 r.get("/squads", squad.list);
 r.post("/squads", requireAuth, squad.create);
+r.patch("/squads/:id/close", requireAuth, squad.close);
 r.delete("/squads/:id", requireAuth, squad.remove);
 
 // Proctor Administration
@@ -91,6 +103,7 @@ r.patch("/proctor/activities/:id/status", requireAuth, proctorOnly, proctor.deci
 r.get("/proctor/stalls/pending", requireAuth, proctorOnly, proctor.pendingStalls);
 r.patch("/proctor/stalls/:id/decision", requireAuth, proctorOnly, proctor.decideStall);
 r.get("/proctor/students", requireAuth, proctorOnly, proctor.listStudents);
+r.get("/proctor/students/:userId/documents", requireAuth, proctorOnly, act.studentDocuments);
 r.patch("/proctor/students/:userId", requireAuth, proctorOnly, proctor.updateStudentProfile);
 r.get("/proctor/coordinators", requireAuth, proctorOnly, proctor.listCoordinators);
 r.patch("/proctor/coordinators/:userId", requireAuth, proctorOnly, proctor.assignCoordinator);

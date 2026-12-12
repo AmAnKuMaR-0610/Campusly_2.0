@@ -1,3 +1,5 @@
+import Dialog from '../components/Dialog';
+import StudentDocuments from '../components/StudentDocuments';
 import { useEffect, useState } from 'react';
 import { GraduationCap, Search, Pencil, X } from 'lucide-react';
 import { fetchProctorStudents, getErrorMessage, updateProctorStudentApi } from '../services/api';
@@ -10,9 +12,11 @@ export default function ProctorStudentsPage() {
   const [students, setStudents] = useState<ProctorStudent[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('ALL');
+  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [selectedStudent, setSelectedStudent] = useState<ProctorStudent | null>(null);
   const [editing, setEditing] = useState<ProctorStudent | null>(null);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -81,9 +85,9 @@ export default function ProctorStudentsPage() {
     return () => {
       active = false;
     };
-  }, [searchQuery, branchFilter]);
+  }, [searchQuery, branchFilter, revision]);
 
-  const branches = ['ALL', 'CSE', 'ISE', 'ECE', 'AIML', 'MECH', 'EEE', 'CIVIL'];
+  const branches = ['ALL', ...ALLOWED_BRANCHES];
 
   return (
     <div className="space-y-6">
@@ -98,7 +102,7 @@ export default function ProctorStudentsPage() {
             </h1>
           </div>
           <p className="text-xs font-mono text-[var(--text-secondary)]">
-            Track 100 AICTE activity point progress across batches and departments.
+            Select a student’s name to view their submitted documents and event certificates.
           </p>
         </div>
 
@@ -127,7 +131,7 @@ export default function ProctorStudentsPage() {
           <Search size={13} className="absolute left-3.5 top-2.5 text-[var(--text-secondary)]" />
           <input
             type="text"
-            placeholder="Search name, USN, email…"
+            aria-label="Search name, USN, email…" placeholder="Search name, USN, email…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full text-xs font-mono campus-input rounded-full pl-9 pr-3 py-2"
@@ -136,16 +140,17 @@ export default function ProctorStudentsPage() {
       </div>
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-800 dark:text-rose-300">
           {error}
+          <button className="ml-3 underline" onClick={() => { setLoading(true); setRevision((n) => n + 1); }}>Retry</button>
         </div>
       )}
 
       <div className="campus-card overflow-hidden">
-        <div className="grid grid-cols-12 px-5 py-3 text-[11px] font-mono font-bold text-[var(--text-secondary)] uppercase tracking-wider bg-[var(--surface-secondary)] border-b border-[var(--border)]">
+        <div className="grid grid-cols-12 px-3 sm:px-5 py-3 text-xs font-mono font-bold text-[var(--text-secondary)] uppercase tracking-wider bg-[var(--surface-secondary)] border-b border-[var(--border)]">
           <div className="col-span-5 sm:col-span-5">Student</div>
-          <div className="col-span-3 sm:col-span-3">Department</div>
-          <div className="col-span-4 sm:col-span-4 text-right">Activity Points / 100</div>
+          <div className="col-span-3 sm:col-span-3"><span className="sm:hidden">Dept.</span><span className="hidden sm:inline">Department</span></div>
+          <div className="col-span-4 sm:col-span-4 text-right"><span className="sm:hidden">Points</span><span className="hidden sm:inline">Verified / Target</span></div>
         </div>
 
         {loading ? (
@@ -157,25 +162,26 @@ export default function ProctorStudentsPage() {
         ) : (
           <div className="divide-y divide-[var(--border)]">
             {students.map((st) => {
-              const pct = Math.min(100, st.activityPoints);
-              const cleared = st.activityPoints >= 100;
+              const pct = Math.min(100, (st.activityPoints / st.targetPoints) * 100);
+              const cleared = st.activityPoints >= st.targetPoints;
               return (
                 <div
                   key={st.id}
-                  className="grid grid-cols-12 px-5 py-3.5 items-center hover:bg-[var(--surface-secondary)]/50 transition-colors"
+                  className="grid grid-cols-12 px-3 sm:px-5 py-3.5 items-center hover:bg-[var(--surface-secondary)]/50 transition-colors"
                 >
                   <div className="col-span-5 sm:col-span-5 min-w-0 pr-2">
-                    <div className="flex items-center gap-2">
-                      <strong className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+                      <button type="button" aria-haspopup="dialog" onClick={() => setSelectedStudent(st)}
+                        className="text-sm text-left break-words max-w-full py-1 font-semibold text-[var(--accent)] underline underline-offset-4">
                         {st.name}
-                      </strong>
+                      </button>
                       {st.role === 'COORDINATOR' && st.coordinatorClub && (
-                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0">
+                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 shrink-0">
                           {st.coordinatorClub.code} Coord
                         </span>
                       )}
                     </div>
-                    <span className="block text-[11px] font-mono text-[var(--text-secondary)] truncate">
+                    <span className="block text-xs font-mono text-[var(--text-secondary)] truncate">
                       {st.usn ?? 'No USN'} • {st.email}
                     </span>
                   </div>
@@ -184,29 +190,29 @@ export default function ProctorStudentsPage() {
                     <span className="font-bold text-[var(--text-primary)]">
                       {st.branch ?? '—'}
                     </span>
-                    <span className="block text-[10px] text-[var(--text-secondary)]">
+                    <span className="block text-xs text-[var(--text-secondary)]">
                       {st.semester ? `Sem ${st.semester}` : ''}
                       {st.gradYear ? ` • '${String(st.gradYear).slice(-2)}` : ''}
                     </span>
                   </div>
 
-                  <div className="col-span-4 sm:col-span-4 flex items-center justify-end gap-3">
+                  <div className="col-span-4 sm:col-span-4 flex items-center justify-end gap-1 sm:gap-3">
                     <div className="hidden sm:block w-28 bg-[var(--surface-secondary)] h-2 rounded-full overflow-hidden border border-[var(--border)]">
                       <div
-                        className={`h-full ${cleared ? 'bg-emerald-600' : 'bg-[var(--accent)]'}`}
+                        className={`h-full ${cleared ? 'bg-emerald-800' : 'bg-[var(--action)]'}`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="text-right font-mono text-xs font-bold text-[var(--text-primary)]">
-                      {st.activityPoints} <span className="text-[var(--text-secondary)] font-normal">/ 100</span>
+                    <div className="text-right whitespace-nowrap font-mono text-xs font-bold text-[var(--text-primary)]">
+                      {st.activityPoints} <span className="text-[var(--text-secondary)] font-normal">/ {st.targetPoints}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => openEdit(st)}
-                      title="Edit student details"
-                      className="px-2.5 py-1 rounded-full campus-btn-secondary text-[11px] font-mono font-semibold flex items-center gap-1 shrink-0"
+                      aria-label={`Edit ${st.name}'s profile`} title="Edit student details"
+                      className="p-2 sm:px-2.5 sm:py-1 rounded-full campus-btn-secondary text-xs font-mono font-semibold flex items-center gap-1 shrink-0"
                     >
-                      <Pencil size={11} /> Edit
+                      <Pencil size={13} /> <span className="hidden sm:inline">Edit</span>
                     </button>
                   </div>
                 </div>
@@ -216,10 +222,14 @@ export default function ProctorStudentsPage() {
         )}
       </div>
 
+      {selectedStudent && (
+        <StudentDocuments key={selectedStudent.id} student={selectedStudent} onClose={() => setSelectedStudent(null)} />
+      )}
+
       {editing && (
-        <div
+        <Dialog label="Correct student profile"
           className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setEditing(null)}
+          onDismiss={() => setEditing(null)}
         >
           <div
             className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md p-6 space-y-4"
@@ -227,7 +237,7 @@ export default function ProctorStudentsPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display font-bold text-base">Correct Student Profile</h2>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => setEditing(null)}
                 className="p-1.5 rounded-full campus-btn-secondary"
@@ -238,8 +248,8 @@ export default function ProctorStudentsPage() {
 
             <form onSubmit={handleSaveStudent} className="space-y-3 text-xs font-mono">
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Full Name *</label>
-                <input
+                <label htmlFor="proctorstudentspage-full-name" className="block font-bold mb-1 text-[var(--text-secondary)]">Full Name *</label>
+                <input id="proctorstudentspage-full-name"
                   required
                   minLength={2}
                   value={editForm.name}
@@ -250,8 +260,8 @@ export default function ProctorStudentsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">USN</label>
-                  <input
+                  <label htmlFor="proctorstudentspage-usn" className="block font-bold mb-1 text-[var(--text-secondary)]">USN</label>
+                  <input id="proctorstudentspage-usn"
                     value={editForm.usn}
                     onChange={(e) => setEditForm({ ...editForm, usn: e.target.value.toUpperCase() })}
                     placeholder="1BM22CS142"
@@ -259,8 +269,8 @@ export default function ProctorStudentsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Branch</label>
-                  <select
+                  <label htmlFor="proctorstudentspage-branch" className="block font-bold mb-1 text-[var(--text-secondary)]">Branch</label>
+                  <select id="proctorstudentspage-branch"
                     value={editForm.branch}
                     onChange={(e) => setEditForm({ ...editForm, branch: e.target.value })}
                     className="w-full campus-input rounded-xl p-2.5"
@@ -273,8 +283,8 @@ export default function ProctorStudentsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Semester</label>
-                  <input
+                  <label htmlFor="proctorstudentspage-semester" className="block font-bold mb-1 text-[var(--text-secondary)]">Semester</label>
+                  <input id="proctorstudentspage-semester"
                     type="number"
                     min={1}
                     max={8}
@@ -284,8 +294,8 @@ export default function ProctorStudentsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Grad Year</label>
-                  <input
+                  <label htmlFor="proctorstudentspage-grad-year" className="block font-bold mb-1 text-[var(--text-secondary)]">Grad Year</label>
+                  <input id="proctorstudentspage-grad-year"
                     type="number"
                     min={2020}
                     max={2040}
@@ -297,7 +307,7 @@ export default function ProctorStudentsPage() {
               </div>
 
               {editValidationErr && (
-                <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                <p className="text-xs font-bold text-rose-800 dark:text-rose-400">
                   {editValidationErr}
                 </p>
               )}
@@ -313,14 +323,14 @@ export default function ProctorStudentsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-full bg-[var(--accent)] text-white font-bold disabled:opacity-50"
+                  className="px-5 py-2 rounded-full bg-[var(--action)] text-white font-bold disabled:opacity-50"
                 >
                   {saving ? 'Saving…' : 'Save Changes'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

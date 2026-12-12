@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { createCertificate } from "./certificateService";
+import type { Prisma } from "../generated/prisma/client";
+import { removeStoredFile } from "./storageService";
 import { z } from "zod";
 import { prisma } from "../config/db";
 import { HttpError } from "../utils/httpError";
@@ -5,7 +9,7 @@ import { parseIst, toDateOnly, toDisplayDate, toLocalIso, toTimeRange } from "..
 
 type EventRow = Awaited<ReturnType<typeof loadRows>>[number];
 
-const loadRows = (where: object, take?: number, skip?: number) =>
+const loadRows = (where: Prisma.EventWhereInput, take?: number, skip?: number) =>
   prisma.event.findMany({
     where,
     orderBy: { startTime: "asc" },
@@ -62,7 +66,7 @@ export function serializeEvent(
     organizerId: e.organizerId,
     category: e.category,
     status: e.status,
-    isLiveNow: e.isLiveNow,
+    isLiveNow: !e.completed && e.startTime <= new Date() && new Date() < e.endTime,
     proposedPoints: e.proposedPoints,
     approvedPoints: e.approvedPoints,
     rejectionReason: e.rejectionReason,
@@ -119,7 +123,7 @@ async function userContext(userId: string | undefined, eventIds: string[]) {
       ? prisma.bookmark.findMany({ where: { userId, eventId: { in: eventIds } }, select: { eventId: true } })
       : Promise.resolve([]),
     prisma.activity.aggregate({
-      where: { userId, status: { in: ["verified", "pending"] } },
+      where: { userId, status: "verified" },
       _sum: { points: true },
     }),
   ]);
@@ -134,7 +138,7 @@ async function userContext(userId: string | undefined, eventIds: string[]) {
 /* ---------- queries ---------- */
 
 export const listQuery = z.object({
-  category: z.string().optional(),
+  category: z.enum(["all", "technical", "cultural", "hardware", "sports", "volunteering", "recruitment"]).optional(),
   q: z.string().trim().optional(),
   search: z.string().trim().optional(),
   hasSeats: z.enum(["true", "false"]).optional(),
@@ -148,12 +152,12 @@ export const listQuery = z.object({
 });
 
 export async function listEvents(query: z.infer<typeof listQuery>, userId?: string) {
-  const where: any = { status: "APPROVED" };
+  const where: Prisma.EventWhereInput = { status: "APPROVED", completed: false, endTime: { gt: new Date() } };
   const searchTerm = query.search || query.q;
   if (query.category && query.category !== "all") where.category = query.category;
   if (query.clubId) where.clubId = query.clubId;
   if (query.highPoints === "true") {
-    where.AND = [...(where.AND ?? []), { OR: [{ approvedPoints: { gte: 12 } }, { approvedPoints: null, points: { gte: 12 } }] }];
+    where.AND = [{ OR: [{ approvedPoints: { gte: 12 } }, { approvedPoints: null, points: { gte: 12 } }] }];
   }
   if (query.from || query.to) {
     where.startTime = {
@@ -174,14 +178,26 @@ export async function listEvents(query: z.infer<typeof listQuery>, userId?: stri
     where.bookmarks = { some: { userId } };
   }
 
-  const total = await prisma.event.count({ where });
+  if (query.hasSeats === "true") {
+    const available = await prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT e.id FROM "Event" e LEFT JOIN "Registration" r ON r."eventId" = e.id
+      WHERE e.status = 'APPROVED' AND NOT e.completed
+      GROUP BY e.id HAVING count(r.id) < e."totalSeats"`;
+    where.id = { in: available.map((row) => row.id) };
+  }
+  const [total, savedCount] = await Promise.all([
+    prisma.event.count({ where }),
+    userId ? prisma.bookmark.count({ where: { userId, event: {
+      status: "APPROVED", completed: false, endTime: { gt: new Date() },
+    } } }) : 0,
+  ]);
   const skip = (query.page - 1) * query.limit;
   const rows = await loadRows(where, query.limit, skip);
   const ctx = await userContext(userId, rows.map((r) => r.id));
-  let out = rows.map((r) => serializeEvent(r, ctx));
-  if (query.hasSeats === "true") out = out.filter((e) => e.seatsLeft > 0);
+  const out = rows.map((r) => serializeEvent(r, ctx));
   return {
     events: out,
+    savedCount,
     total,
     page: query.page,
     limit: query.limit,
@@ -253,7 +269,7 @@ export const registerBody = z.object({
 export async function registerForEvent(userId: string, eventId: string, body: z.infer<typeof registerBody>) {
   const userRecord = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, coordinatorClubId: true },
+    select: { id: true, role: true, coordinatorClubId: true, clashWarnings: true },
   });
   if (!userRecord) throw new HttpError(401, "Account not found");
 
@@ -265,7 +281,7 @@ export async function registerForEvent(userId: string, eventId: string, body: z.
     if (event.organizerId === userId || (userRecord.coordinatorClubId && userRecord.coordinatorClubId === event.clubId)) {
       throw new HttpError(403, "Coordinators cannot register for their own club's event");
     }
-    if (event.endTime < new Date()) throw new HttpError(400, "This event has already ended");
+    if (event.completed || event.endTime <= new Date()) throw new HttpError(400, "This event has already ended");
 
     const existing = await tx.registration.findUnique({ where: { userId_eventId: { userId, eventId } } });
     if (existing) throw new HttpError(409, "You are already registered for this event");
@@ -282,7 +298,7 @@ export async function registerForEvent(userId: string, eventId: string, body: z.
       },
       select: { id: true, title: true, venue: true, startTime: true, endTime: true },
     });
-    if (clashes.length && !body.force) {
+    if (clashes.length && userRecord.clashWarnings && !body.force) {
       throw new HttpError(409, "Schedule clash detected", {
         code: "CLASH",
         clashes: clashes.map((c) => clashDto(c, event.startTime, event.endTime)),
@@ -303,7 +319,7 @@ export async function registerForEvent(userId: string, eventId: string, body: z.
         venue: event.venue,
       },
     });
-    if (clashes.length) {
+    if (clashes.length && userRecord.clashWarnings) {
       await tx.reminder.create({
         data: {
           userId,
@@ -366,7 +382,7 @@ export const eventBody = z.object({
   eligibility: z.string().trim().min(1),
   entryFee: z.string().trim().default("Free Entry"),
   posterBg: z.string().trim().optional(),
-  posterUrl: z.string().trim().optional().nullable(),
+  posterUrl: z.null().optional(),
   coordinators: z.array(coordinatorSchema).default([]),
   prerequisites: z.array(z.string()).default([]),
   submit: z.boolean().optional(),
@@ -444,10 +460,8 @@ export async function updateEvent(
   body: Partial<z.infer<typeof eventBody>>
 ) {
   const ev = await assertCanManage(eventId, user);
-  const data: any = { ...body };
-  delete data.startTime;
-  delete data.endTime;
-  delete data.submit;
+  const { startTime: _start, endTime: _end, submit: _submit, ...changes } = body;
+  const data: Prisma.EventUncheckedUpdateInput = { ...changes };
 
   if (user.role === "COORDINATOR") {
     if (body.clubId !== undefined && body.clubId !== ev.clubId) {
@@ -500,6 +514,7 @@ export async function updateEvent(
   }
 
   await prisma.event.update({ where: { id: eventId }, data });
+  if (body.posterUrl === null) await removeStoredFile(ev.posterUrl, "events");
   return getEvent(eventId, user.id);
 }
 
@@ -514,14 +529,16 @@ export async function submitEventForApproval(eventId: string, user: { id: string
 }
 
 export async function setEventPoster(eventId: string, user: { id: string; role: string }, posterUrl: string) {
-  await assertCanManage(eventId, user);
+  const previous = await assertCanManage(eventId, user);
   await prisma.event.update({ where: { id: eventId }, data: { posterUrl } });
+  await removeStoredFile(previous.posterUrl, "events");
   return getEvent(eventId, user.id);
 }
 
 export async function deleteEvent(eventId: string, user: { id: string; role: string }) {
   await assertCanManage(eventId, user);
-  await prisma.event.delete({ where: { id: eventId } });
+  const removed = await prisma.event.delete({ where: { id: eventId } });
+  await removeStoredFile(removed.posterUrl, "events");
 }
 
 export async function listRegistrations(eventId: string, user: { id: string; role: string }) {
@@ -543,13 +560,12 @@ export async function listRegistrations(eventId: string, user: { id: string; rol
   }));
 }
 
-/** After the event: gives every registered student a verified activity entry with approved/event points. */
-export async function completeEvent(eventId: string, user: { id: string; role: string }) {
+export async function completeEvent(eventId: string, user: { id: string; role: string }, attendeeIds: string[]) {
   const ev = await assertCanManage(eventId, user);
-  if (ev.status !== "APPROVED") throw new HttpError(400, "Only approved events can be marked complete");
-  if (ev.startTime > new Date()) throw new HttpError(400, "Event hasn't started yet");
+  if (ev.status !== "APPROVED" || ev.completed || ev.endTime > new Date()) {
+    throw new HttpError(409, "Only finished, approved events can be completed once.");
+  }
   const awardPoints = ev.approvedPoints ?? ev.points;
-  const regs = await prisma.registration.findMany({ where: { eventId }, select: { userId: true } });
   const labels: Record<string, string> = {
     technical: "Technical",
     cultural: "Cultural",
@@ -558,23 +574,54 @@ export async function completeEvent(eventId: string, user: { id: string; role: s
     volunteering: "Social Service",
     recruitment: "Club Activity",
   };
-  await prisma.$transaction([
-    ...regs.map((r) =>
-      prisma.activity.upsert({
-        where: { userId_eventId: { userId: r.userId, eventId } },
-        create: {
-          userId: r.userId,
-          eventId,
-          title: ev.title,
-          category: labels[ev.category] ?? "Other",
-          date: ev.startTime,
-          points: awardPoints,
-          status: "verified",
-        },
-        update: {},
-      })
-    ),
-    prisma.event.update({ where: { id: eventId }, data: { completed: true } }),
-  ]);
-  return { awarded: regs.length, points: awardPoints };
+  const roster = { eventId, id: { in: attendeeIds } };
+  const regs = await prisma.registration.findMany({
+    where: roster,
+    select: { userId: true, usn: true, user: { select: { name: true, usn: true } } },
+  });
+  if (regs.length !== attendeeIds.length) throw new HttpError(400, "Please confirm the current roster.");
+  const club = await prisma.club.findUniqueOrThrow({ where: { id: ev.clubId }, select: { name: true } });
+
+  // Render before claiming the event so a large roster does not hold a database lock.
+  const awards: Array<{ id: string; userId: string; pdf: Buffer }> = [];
+  for (const reg of regs) {
+    const id = randomUUID();
+    const pdf = await createCertificate({
+      id, name: reg.user.name, usn: reg.user.usn ?? reg.usn, event: ev.title,
+      club: club.name, points: awardPoints, completed: ev.endTime,
+    });
+    awards.push({ id, userId: reg.userId, pdf });
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.event.updateMany({
+      where: {
+        id: eventId, completed: false, status: "APPROVED", endTime: ev.endTime,
+        title: ev.title, clubId: ev.clubId, points: ev.points, approvedPoints: ev.approvedPoints,
+      },
+      data: { completed: true },
+    });
+    if (!claimed.count || await tx.registration.count({ where: roster }) !== awards.length) {
+      throw new HttpError(409, "The event changed. Please refresh the roster.");
+    }
+    await tx.activity.createMany({
+      data: awards.map(({ id, userId }) => ({
+        id, userId, eventId, title: ev.title, category: labels[ev.category] ?? "Other",
+        date: ev.endTime, points: awardPoints, status: "verified" as const,
+        proofUrl: "issued:" + id, proofMime: "application/pdf",
+      })),
+    });
+    for (let i = 0; i < awards.length; i += 50) {
+      await tx.issuedCertificate.createMany({
+        data: awards.slice(i, i + 50).map(({ id, pdf }) => ({ activityId: id, pdf: new Uint8Array(pdf) })),
+      });
+    }
+    await tx.reminder.createMany({
+      data: awards.map(({ userId }) => ({
+        userId, category: "portfolio" as const, title: `Certificate ready for ${ev.title}`,
+        timeNotice: "View in Portfolio", eventDate: toDateOnly(ev.endTime), venue: club.name,
+      })),
+    });
+  }, { timeout: 30000 });
+  return { awarded: attendeeIds.length, points: awardPoints };
 }

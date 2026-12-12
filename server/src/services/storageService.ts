@@ -167,3 +167,29 @@ export async function resolvePrivateCertificate(
   // Legacy external URL fallback if any
   return { mode: "signedUrl", url: storageKey };
 }
+
+// Remove only keys created by our upload handlers, after the database write succeeds.
+export async function removeStoredFile(value: string | null, folder: "events" | "stalls" | "certificates") {
+  if (!value) return;
+  const privateFile = folder === "certificates";
+  const bucket = privateFile ? env.SUPABASE_CERTS_BUCKET : env.SUPABASE_POSTERS_BUCKET;
+  const localPrefix = privateFile ? "local:" : "/uploads/posters/";
+  const remotePrefix = privateFile ? "supabase:" : `${env.SUPABASE_URL?.replace(/\/$/, "")}/storage/v1/object/public/${bucket}/`;
+  const local = value.startsWith(localPrefix);
+  if (!local && !value.startsWith(remotePrefix)) return;
+  const key = value.slice((local ? localPrefix : remotePrefix).length);
+  if (!/^[a-zA-Z0-9_-]+\/\d+-[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/.test(key)) return;
+  if (!privateFile && !key.startsWith(folder + "/")) return;
+  try {
+    if (local) {
+      await fs.rm(path.join(privateFile ? LOCAL_CERTS_DIR : LOCAL_POSTERS_DIR, key), { force: true });
+    } else {
+      const sb = getSupabase();
+      if (!sb) throw new Error("Storage unavailable");
+      const { error } = await sb.storage.from(bucket).remove([key]);
+      if (error) throw error;
+    }
+  } catch (error) {
+    console.error("Storage cleanup failed", error);
+  }
+}

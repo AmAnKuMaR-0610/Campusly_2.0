@@ -1,3 +1,4 @@
+import Dialog from './Dialog';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, User, Bell, Shield, LogOut, Check, KeyRound, Lock } from 'lucide-react';
@@ -28,7 +29,6 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
   const [branch, setBranch] = useState(user.branch ?? '');
   const [semester, setSemester] = useState(user.semester ? String(user.semester) : '');
   const [gradYear, setGradYear] = useState(user.gradYear ? String(user.gradYear) : '');
-  const [emailNotify, setEmailNotify] = useState(user.emailReminders);
   const [clashAlerts, setClashAlerts] = useState(user.clashWarnings);
   const [saving, setSaving] = useState(false);
 
@@ -64,7 +64,6 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
       const payload: UpdateProfileInput = {
         semester: semester ? Number(semester) : null,
         gradYear: gradYear ? Number(gradYear) : null,
-        emailReminders: emailNotify,
         clashWarnings: clashAlerts,
       };
       if (!isUsnLocked && usn.trim()) payload.usn = usn.trim().toUpperCase();
@@ -113,9 +112,9 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
   };
 
   return (
-    <div
+    <Dialog label="Account settings"
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
+      onDismiss={onClose}
     >
       <div
         className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col"
@@ -128,7 +127,7 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
               Account &amp; Settings
             </h3>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-full campus-btn-secondary"
           >
@@ -164,34 +163,34 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
         <div className="p-5 overflow-y-auto space-y-5 text-xs font-mono">
           <div className="flex items-center justify-between gap-3 p-3 bg-[var(--surface-secondary)] border border-[var(--border)] rounded-[14px]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-[var(--accent)] text-white font-bold text-sm flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-[var(--action)] text-white font-bold text-sm flex items-center justify-center shrink-0">
                 {initials}
               </div>
               <div className="min-w-0">
                 <span className="block font-bold text-sm text-[var(--text-primary)] font-sans truncate">
                   {user.name}
                 </span>
-                <span className="block text-[11px] text-[var(--text-secondary)] truncate">
+                <span className="block text-xs text-[var(--text-secondary)] truncate">
                   {user.email}
                 </span>
               </div>
             </div>
-            <span className="px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full border border-[var(--accent)]/30 bg-[var(--accent-light)] text-[var(--accent)] shrink-0">
+            <span className="px-2.5 py-0.5 text-xs font-bold uppercase rounded-full border border-[var(--accent)]/30 bg-[var(--accent-light)] text-[var(--accent)] shrink-0">
               {user.role}
             </span>
           </div>
 
           {tab === 'profile' ? (
             <form id="profile-settings-form" onSubmit={handleSaveProfile} className="space-y-4">
-              <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px] text-[var(--text-secondary)] flex items-center gap-2">
+              <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
                 <Lock size={13} className="text-[var(--accent)] shrink-0" />
                 <span>Name, USN &amp; branch are locked once set. Contact your proctor to correct these.</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Full Name</label>
-                  <input
+                  <label htmlFor="accountsettingsmodal-full-name" className="block font-bold mb-1 text-[var(--text-secondary)]">Full Name</label>
+                  <input id="accountsettingsmodal-full-name"
                     type="text"
                     disabled={isNameLocked}
                     value={user.name ?? ''}
@@ -199,8 +198,8 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">USN</label>
-                  <input
+                  <label htmlFor="accountsettingsmodal-usn" className="block font-bold mb-1 text-[var(--text-secondary)]">USN</label>
+                  <input id="accountsettingsmodal-usn"
                     type="text"
                     placeholder="1BM22CS142"
                     disabled={isUsnLocked}
@@ -210,16 +209,16 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Branch</label>
+                  <label htmlFor="accountsettingsmodal-branch" className="block font-bold mb-1 text-[var(--text-secondary)]">Branch</label>
                   {isBranchLocked ? (
-                    <input
+                    <input id="accountsettingsmodal-branch"
                       type="text"
                       disabled
                       value={branch}
                       className="w-full campus-input rounded-xl p-2.5 disabled:opacity-65 disabled:cursor-not-allowed"
                     />
                   ) : (
-                    <select
+                    <select id="accountsettingsmodal-branch"
                       value={branch}
                       onChange={(e) => setBranch(e.target.value)}
                       className="w-full campus-input rounded-xl p-2.5"
@@ -234,13 +233,13 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                   )}
                 </div>
                 {inlineValidationError && (
-                  <div className="col-span-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                  <div className="col-span-2 text-xs font-bold text-rose-800 dark:text-rose-400">
                     {inlineValidationError}
                   </div>
                 )}
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Semester (1–8)</label>
-                  <input
+                  <label htmlFor="accountsettingsmodal-semester-1-8" className="block font-bold mb-1 text-[var(--text-secondary)]">Semester (1–8)</label>
+                  <input id="accountsettingsmodal-semester-1-8"
                     type="number"
                     min={1}
                     max={8}
@@ -250,8 +249,8 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-[var(--text-secondary)]">Grad Year</label>
-                  <input
+                  <label htmlFor="accountsettingsmodal-grad-year" className="block font-bold mb-1 text-[var(--text-secondary)]">Grad Year</label>
+                  <input id="accountsettingsmodal-grad-year"
                     type="number"
                     min={2020}
                     max={2040}
@@ -263,18 +262,17 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
               </div>
 
               <div className="space-y-2.5 pt-1">
-                <span className="font-bold text-[var(--text-secondary)] uppercase text-[10px] tracking-wider block">
+                <span className="font-bold text-[var(--text-secondary)] uppercase text-xs tracking-wider block">
                   Preferences
                 </span>
                 <label className="flex items-center justify-between p-2.5 border border-[var(--border)] rounded-xl hover:bg-[var(--surface-secondary)] cursor-pointer">
                   <div className="flex items-center gap-2 text-[var(--text-primary)]">
                     <Bell size={14} className="text-[var(--text-secondary)]" />
-                    <span>Event Reminders via Email</span>
+                    <span>Email reminders unavailable · In-app reminders only</span>
                   </div>
                   <input
                     type="checkbox"
-                    checked={emailNotify}
-                    onChange={(e) => setEmailNotify(e.target.checked)}
+                    disabled checked={false}
                     className="accent-[var(--accent)] w-4 h-4"
                   />
                 </label>
@@ -282,7 +280,7 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                 <label className="flex items-center justify-between p-2.5 border border-[var(--border)] rounded-xl hover:bg-[var(--surface-secondary)] cursor-pointer">
                   <div className="flex items-center gap-2 text-[var(--text-primary)]">
                     <Shield size={14} className="text-[var(--text-secondary)]" />
-                    <span>Automatic Clash Warnings</span>
+                    <span>Warn before booking overlapping events</span>
                   </div>
                   <input
                     type="checkbox"
@@ -296,8 +294,8 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
           ) : (
             <form id="password-settings-form" onSubmit={handleChangePassword} className="space-y-3.5">
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Current Password</label>
-                <input
+                <label htmlFor="accountsettingsmodal-current-password" className="block font-bold mb-1 text-[var(--text-secondary)]">Current Password</label>
+                <input id="accountsettingsmodal-current-password"
                   type="password"
                   required
                   value={currentPassword}
@@ -306,8 +304,8 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">New Password (min 8 chars)</label>
-                <input
+                <label htmlFor="accountsettingsmodal-new-password-min-8-chars" className="block font-bold mb-1 text-[var(--text-secondary)]">New Password (min 8 chars)</label>
+                <input id="accountsettingsmodal-new-password-min-8-chars"
                   type="password"
                   required
                   minLength={8}
@@ -317,8 +315,8 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Confirm New Password</label>
-                <input
+                <label htmlFor="accountsettingsmodal-confirm-new-password" className="block font-bold mb-1 text-[var(--text-secondary)]">Confirm New Password</label>
+                <input id="accountsettingsmodal-confirm-new-password"
                   type="password"
                   required
                   minLength={8}
@@ -334,7 +332,7 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
             <button
               type="button"
               onClick={handleSignOut}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-3 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border border-rose-500/30 rounded-xl font-bold"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-3 text-rose-800 dark:text-rose-400 hover:bg-rose-500/10 border border-rose-500/30 rounded-xl font-bold"
             >
               <LogOut size={13} /> Sign Out of Campusly
             </button>
@@ -363,13 +361,13 @@ function AccountSettingsDialog({ user, onClose }: { user: AuthUser; onClose: () 
               type="submit"
               form="password-settings-form"
               disabled={changingPwd}
-              className="px-5 py-2 bg-[var(--accent)] text-white text-xs font-mono font-bold rounded-full flex items-center gap-1.5 disabled:opacity-60 hover:opacity-95"
+              className="px-5 py-2 bg-[var(--action)] text-white text-xs font-mono font-bold rounded-full flex items-center gap-1.5 disabled:opacity-60 hover:opacity-95"
             >
               <KeyRound size={13} /> {changingPwd ? 'Updating…' : 'Update Password'}
             </button>
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

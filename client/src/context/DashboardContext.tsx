@@ -1,7 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth } from './AuthContext';
-import { fetchMyCalendar, fetchProctorPendingEvents, fetchReminders } from '../services/api';
+import { fetchMyCalendar, fetchProctorPendingEvents, fetchProctorPendingStalls, fetchReminders } from '../services/api';
+
+async function approvalCount() {
+  const [events, stalls] = await Promise.all([fetchProctorPendingEvents(1, 1), fetchProctorPendingStalls(1, 1)]);
+  return events.total + stalls.total;
+}
 
 interface DashboardContextValue {
   searchQuery: string;
@@ -16,6 +21,11 @@ const DashboardContext = createContext<DashboardContextValue | null>(null);
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  return <DashboardSession key={user?.id ?? 'guest'}>{children}</DashboardSession>;
+}
+
+function DashboardSession({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [calendarCount, setCalendarCount] = useState(0);
   const [unreadReminders, setUnreadReminders] = useState(0);
@@ -25,8 +35,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     try {
       if (user.role === 'PROCTOR') {
-        const pending = await fetchProctorPendingEvents(1, 1);
-        setPendingApprovalsCount(pending.total);
+        setPendingApprovalsCount(await approvalCount());
       } else {
         const [cal, rem] = await Promise.all([fetchMyCalendar(), fetchReminders()]);
         setCalendarCount(cal.count);
@@ -41,9 +50,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     let active = true;
     if (user.role === 'PROCTOR') {
-      fetchProctorPendingEvents(1, 1)
-        .then((pending) => {
-          if (active) setPendingApprovalsCount(pending.total);
+      approvalCount()
+        .then((total) => {
+          if (active) setPendingApprovalsCount(total);
         })
         .catch(() => {});
     } else {

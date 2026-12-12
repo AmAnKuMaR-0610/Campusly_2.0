@@ -1,8 +1,9 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 /** Only lets logged-in users through; everyone else goes to /login */
 export default function ProtectedRoute() {
+  const location = useLocation();
   const { user, loading } = useAuth();
   if (loading) {
     return (
@@ -11,5 +12,5 @@ export default function ProtectedRoute() {
       </div>
     );
   }
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  return user ? <Outlet /> : <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
 }

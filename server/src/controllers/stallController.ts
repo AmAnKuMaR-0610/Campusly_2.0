@@ -1,8 +1,9 @@
+import type { Prisma } from "../generated/prisma/client";
 import { RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../config/db";
 import { HttpError } from "../utils/httpError";
-import { uploadPublicImage } from "../services/storageService";
+import { removeStoredFile, uploadPublicImage } from "../services/storageService";
 
 const listQuery = z.object({
   q: z.string().trim().optional(),
@@ -69,7 +70,7 @@ const stallDto = (s: {
 export const list: RequestHandler = async (req, res) => {
   const q = listQuery.parse(req.query);
   const searchTerm = (q.search || q.q || "").toLowerCase();
-  const baseWhere: any = { status: "APPROVED" };
+  const baseWhere: Prisma.StallWhereInput = { status: "APPROVED" };
   if (q.eventId && q.eventId !== "all") baseWhere.eventId = q.eventId;
 
   const allApproved = await prisma.stall.findMany({
@@ -102,7 +103,7 @@ export const list: RequestHandler = async (req, res) => {
   const paged = filtered.slice(start, start + q.limit);
   const fest = allApproved[0]
     ? { title: allApproved[0].festTitle, dateRange: allApproved[0].festDateRange }
-    : { title: "Protocol Week 2027", dateRange: "15 – 19 July" };
+    : { title: "Fest Stalls", dateRange: "" };
 
   res.json({
     fest,
@@ -154,19 +155,25 @@ export const create: RequestHandler = async (req, res) => {
     })
     .parse(req.body);
 
-  if (b.eventId) {
-    const ev = await prisma.event.findUnique({ where: { id: b.eventId }, select: { id: true } });
-    if (!ev) throw new HttpError(400, "Unknown eventId");
-  }
+  const event = b.eventId
+    ? await prisma.event.findUnique({ where: { id: b.eventId }, select: { id: true, title: true } })
+    : null;
+  if (b.eventId && !event) throw new HttpError(400, "Unknown eventId");
 
-  let resolvedClubId = b.clubId ?? null;
-  const dbUser = await prisma.user.findUnique({
+  const owner = await prisma.user.findUniqueOrThrow({
     where: { id: req.user!.id },
-    select: { coordinatorClubId: true },
+    select: { id: true, name: true, email: true, coordinatorClubId: true },
   });
-  if (!resolvedClubId && dbUser?.coordinatorClubId) {
-    resolvedClubId = dbUser.coordinatorClubId;
-  }
+  const clubId = b.clubId ?? owner.coordinatorClubId;
+  const club = clubId
+    ? await prisma.club.findUnique({ where: { id: clubId }, select: { id: true, name: true, code: true } })
+    : null;
+  if (clubId && !club) throw new HttpError(400, "Unknown clubId");
+
+  const fest = await prisma.stall.findFirst({
+    where: { status: "APPROVED" }, orderBy: { stallNumber: "asc" },
+    select: { festTitle: true, festDateRange: true },
+  });
 
   let imageUrl: string | null = null;
   if (req.file) {
@@ -174,12 +181,10 @@ export const create: RequestHandler = async (req, res) => {
     imageUrl = uploaded.url;
   }
 
-  const approvedCount = await prisma.stall.count();
-  const nextNumber = String(approvedCount + 1).padStart(2, "0");
-
   const created = await prisma.stall.create({
     data: {
-      stallNumber: nextNumber,
+      festTitle: fest?.festTitle ?? "Fest Stalls",
+      festDateRange: fest?.festDateRange ?? "",
       name: b.name,
       description: b.description,
       category: b.category,
@@ -189,19 +194,19 @@ export const create: RequestHandler = async (req, res) => {
       timings: b.timings,
       highlights: parsedHighlights.slice(0, 8),
       imageUrl,
-      clubId: resolvedClubId,
+      clubId,
       ownerId: req.user!.id,
       eventId: b.eventId ?? null,
       status: "PENDING",
     },
-    include: {
-      club: { select: { id: true, name: true, code: true } },
-      owner: { select: { id: true, name: true, email: true } },
-      event: { select: { id: true, title: true } },
-    },
+  }).catch(async (error) => {
+    await removeStoredFile(imageUrl, "stalls");
+    throw error;
   });
 
-  res.status(201).json({ stall: stallDto(created) });
+  res.status(201).json({ stall: stallDto({
+    ...created, event, club, owner: { id: owner.id, name: owner.name, email: owner.email },
+  }) });
 };
 
 export const remove: RequestHandler = async (req, res) => {
@@ -211,5 +216,15 @@ export const remove: RequestHandler = async (req, res) => {
     throw new HttpError(403, "You can only delete your own stall application");
   }
   await prisma.stall.delete({ where: { id: stall.id } });
+  await removeStoredFile(stall.imageUrl, "stalls");
   res.status(204).end();
+};
+
+export const get: RequestHandler = async (req, res) => {
+  const stall = await prisma.stall.findFirst({
+    where: { id: req.params.id as string, status: "APPROVED" },
+    include: { club: true, event: true },
+  });
+  if (!stall) throw new HttpError(404, "Stall unavailable");
+  res.json({ stall: stallDto(stall) });
 };

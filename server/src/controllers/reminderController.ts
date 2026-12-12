@@ -19,7 +19,13 @@ export const toggleRead: RequestHandler = async (req, res) => {
 };
 
 export const remove: RequestHandler = async (req, res) => {
-  const { count } = await prisma.reminder.deleteMany({ where: { id: req.params.id as string, userId: req.user!.id } });
-  if (!count) throw new HttpError(404, "Reminder not found");
+  await prisma.$transaction(async (tx) => {
+    const reminder = await tx.reminder.delete({
+      where: { id: req.params.id as string, userId: req.user!.id },
+    });
+    if (reminder.registrationId) {
+      await tx.registration.update({ where: { id: reminder.registrationId }, data: { reminderEnabled: false } });
+    }
+  });
   res.status(204).end();
 };

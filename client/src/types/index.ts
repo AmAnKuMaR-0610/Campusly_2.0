@@ -70,8 +70,7 @@ export interface Club {
   summary: string;
   about?: string;
   department: string;
-  recruitmentStatus: string;
-  isRecruiting?: boolean;
+  isRecruiting: boolean;
   slotsAvailable?: number | null;
   established?: number | null;
   memberCount?: number;
@@ -95,6 +94,8 @@ export interface ActivityItem {
   status: 'verified' | 'pending' | 'rejected';
   role?: string;
   hasProof?: boolean;
+  submittedAt?: string | null;
+  certificateId?: string | null;
   proofMime?: string | null;
   fileUrl?: string | null;
   rejectionReason?: string | null;
@@ -186,7 +187,7 @@ export interface CalendarData {
 
 export interface UnifiedSearchResult {
   events: Array<{ id: string; title: string; venue: string; category: string; club: string; points: number }>;
-  clubs: Array<{ id: string; name: string; code: string; department: string; category: string; recruitmentStatus: string }>;
+  clubs: Array<{ id: string; name: string; code: string; department: string; category: string; isRecruiting: boolean }>;
   stalls: Array<{ id: string; stallNumber: string; name: string; category: string; zone: string; priceRange: string }>;
 }
 
@@ -270,6 +271,7 @@ export interface ProctorStudent {
   coordinatorClubId: string | null;
   coordinatorClub: { id: string; name: string; code: string } | null;
   activityPoints: number;
+  targetPoints: number;
 }
 
 export interface ProctorCandidate {
@@ -325,5 +327,7 @@ export interface AuthUser {
   emailReminders: boolean;
   clashWarnings: boolean;
   points: number;
+  verifiedPoints: number;
+  pendingPoints: number;
   requiredPoints: number;
 }

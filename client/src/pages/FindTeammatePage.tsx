@@ -1,7 +1,10 @@
+import Dialog from '../components/Dialog';
+import Pagination from '../components/Pagination';
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, MessageSquare, Sparkles, Filter, Trash2, Copy, X } from 'lucide-react';
 import {
   createSquadApi,
+  closeSquadApi,
   deleteSquadApi,
   fetchEvents,
   fetchSquads,
@@ -19,6 +22,8 @@ export default function FindTeammatePage() {
   const [squads, setSquads] = useState<SquadListing[]>([]);
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [filter, setFilter] = useState<string>('all');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -37,8 +42,10 @@ export default function FindTeammatePage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [squadRows, eventRows] = await Promise.all([fetchSquads(filter), fetchEvents()]);
-      setSquads(squadRows);
+      const [squadRows, eventRows] = await Promise.all([fetchSquads(filter, page), fetchEvents()]);
+      setSquads(squadRows.squads);
+      setTotalPages(squadRows.totalPages);
+      if (page > squadRows.totalPages) setPage(squadRows.totalPages);
       setEvents(eventRows);
       if (!newEvent && eventRows.length > 0) {
         setNewEvent(eventRows[0].title);
@@ -49,14 +56,16 @@ export default function FindTeammatePage() {
     } finally {
       setLoading(false);
     }
-  }, [filter, newEvent]);
+  }, [filter, newEvent, page]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([fetchSquads(filter), fetchEvents()])
+    Promise.all([fetchSquads(filter, page), fetchEvents()])
       .then(([squadRows, eventRows]) => {
         if (!active) return;
-        setSquads(squadRows);
+        setSquads(squadRows.squads);
+        setTotalPages(squadRows.totalPages);
+        if (page > squadRows.totalPages) setPage(squadRows.totalPages);
         setEvents(eventRows);
         setNewEvent((prev) => prev || eventRows[0]?.title || '');
         setError('');
@@ -70,7 +79,7 @@ export default function FindTeammatePage() {
     return () => {
       active = false;
     };
-  }, [filter]);
+  }, [filter, page]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +96,8 @@ export default function FindTeammatePage() {
         slotsOpen: Number(newSlots),
         contact: newContact.trim(),
       });
-      setSquads((prev) => [created, ...prev]);
+      if (page === 1 && (filter === 'all' || filter === created.category)) await loadData();
+      else { setFilter(created.category); setPage(1); }
       showToast('Squad callout published!', 'success');
       setShowPostModal(false);
       setNewTitle('');
@@ -106,13 +116,23 @@ export default function FindTeammatePage() {
     setDeleting(true);
     try {
       await deleteSquadApi(deleteTarget.id);
-      setSquads((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+      await loadData();
       showToast('Squad post deleted', 'info');
       setDeleteTarget(null);
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const closeRequest = async (id: string) => {
+    try {
+      await closeSquadApi(id);
+      showToast('Request closed. Your team is full.', 'success');
+      await loadData();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
     }
   };
 
@@ -141,7 +161,7 @@ export default function FindTeammatePage() {
         <button
           type="button"
           onClick={() => setShowPostModal(true)}
-          className="bg-[var(--accent)] hover:opacity-95 text-white font-semibold text-xs px-4 py-2.5 rounded-full shadow-sm flex items-center gap-1.5 self-start sm:self-auto"
+          className="bg-[var(--action)] hover:opacity-95 text-white font-semibold text-xs px-4 py-2.5 rounded-full shadow-sm flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus size={14} /> Post Squad Request
         </button>
@@ -156,7 +176,7 @@ export default function FindTeammatePage() {
           <button
             key={cat}
             type="button"
-            onClick={() => setFilter(cat)}
+            onClick={() => { setFilter(cat); setPage(1); }}
             className={`text-xs font-semibold px-4 py-1.5 rounded-full capitalize shrink-0 ${
               filter === cat ? 'campus-chip-active shadow-sm' : 'campus-chip'
             }`}
@@ -178,7 +198,7 @@ export default function FindTeammatePage() {
       )}
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-600 dark:text-rose-300 font-bold flex justify-between">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-800 dark:text-rose-300 font-bold flex justify-between">
           <span>Could not load squads: {error}</span>
           <button onClick={loadData} className="underline">
             Retry
@@ -203,19 +223,23 @@ export default function FindTeammatePage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[11px] font-mono font-bold uppercase bg-indigo-500/15 border border-indigo-500/30 rounded-full px-2.5 py-0.5 text-indigo-700 dark:text-indigo-300 truncate">
+                  <span className="text-xs font-mono font-bold uppercase bg-indigo-500/15 border border-indigo-500/30 rounded-full px-2.5 py-0.5 text-indigo-700 dark:text-indigo-300 truncate">
                     {squad.eventName}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[11px] font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-mono font-bold text-amber-800 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-full">
                       {squad.slotsOpen} Slot{squad.slotsOpen > 1 ? 's' : ''} Open
                     </span>
+                    {user?.id === squad.authorId && (
+                      <button type="button" className="campus-btn-secondary rounded-lg px-2 py-1 text-xs"
+                        onClick={() => void closeRequest(squad.id)}>Team full</button>
+                    )}
                     {canDelete && (
                       <button
                         type="button"
                         title="Delete squad request"
                         onClick={() => setDeleteTarget(squad)}
-                        className="p-1.5 border border-[var(--border)] rounded-lg hover:border-rose-500 hover:bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                        className="p-1.5 border border-[var(--border)] rounded-lg hover:border-rose-500 hover:bg-rose-500/10 text-rose-800 dark:text-rose-400"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -237,7 +261,7 @@ export default function FindTeammatePage() {
                     {squad.skillsNeeded.map((skill, i) => (
                       <span
                         key={i}
-                        className="text-[11px] font-mono border border-[var(--border)] rounded-full px-2.5 py-0.5 bg-[var(--surface-secondary)] text-[var(--text-primary)]"
+                        className="text-xs font-mono border border-[var(--border)] rounded-full px-2.5 py-0.5 bg-[var(--surface-secondary)] text-[var(--text-primary)]"
                       >
                         {skill}
                       </span>
@@ -265,11 +289,12 @@ export default function FindTeammatePage() {
         })}
       </div>
 
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
       {/* Post Request Modal */}
       {showPostModal && (
-        <div
+        <Dialog label="Post a squad request"
           className="fixed inset-0 bg-black/55 backdrop-blur-xs z-[60] flex items-center justify-center p-4"
-          onClick={() => setShowPostModal(false)}
+          onDismiss={() => setShowPostModal(false)}
         >
           <div
             className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl p-6 max-w-lg w-full"
@@ -280,7 +305,7 @@ export default function FindTeammatePage() {
                 <Sparkles size={18} className="text-[var(--accent)]" />
                 <h2 className="font-display text-lg font-bold">Post Squad / Teammate Callout</h2>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => setShowPostModal(false)}
                 className="p-1.5 rounded-full campus-btn-secondary"
@@ -295,8 +320,8 @@ export default function FindTeammatePage() {
             <form onSubmit={handleCreatePost} className="space-y-4 text-xs font-mono">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Target Event *</label>
-                  <select
+                  <label htmlFor="findteammatepage-target-event" className="block font-bold mb-1">Target Event *</label>
+                  <select id="findteammatepage-target-event"
                     value={newEvent}
                     onChange={(e) => setNewEvent(e.target.value)}
                     className="w-full campus-input rounded-xl p-2.5"
@@ -311,8 +336,8 @@ export default function FindTeammatePage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold mb-1">Category *</label>
-                  <select
+                  <label htmlFor="findteammatepage-category" className="block font-bold mb-1">Category *</label>
+                  <select id="findteammatepage-category"
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value as SquadCategory)}
                     className="w-full campus-input rounded-xl p-2.5"
@@ -326,10 +351,10 @@ export default function FindTeammatePage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1">
+                <label htmlFor="findteammatepage-pitch-what-are-you-looking-for" className="block font-bold mb-1">
                   Pitch / What are you looking for? *
                 </label>
-                <input
+                <input id="findteammatepage-pitch-what-are-you-looking-for"
                   type="text"
                   required
                   minLength={5}
@@ -341,8 +366,8 @@ export default function FindTeammatePage() {
               </div>
 
               <div>
-                <label className="block font-bold mb-1">Skills Needed (comma-separated)</label>
-                <input
+                <label htmlFor="findteammatepage-skills-needed-comma-separated" className="block font-bold mb-1">Skills Needed (comma-separated)</label>
+                <input id="findteammatepage-skills-needed-comma-separated"
                   type="text"
                   placeholder="React, Python, Figma, Circuit Design"
                   value={newSkills}
@@ -353,8 +378,8 @@ export default function FindTeammatePage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Slots Open *</label>
-                  <input
+                  <label htmlFor="findteammatepage-slots-open" className="block font-bold mb-1">Slots Open *</label>
+                  <input id="findteammatepage-slots-open"
                     type="number"
                     required
                     min={1}
@@ -365,8 +390,8 @@ export default function FindTeammatePage() {
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block font-bold mb-1">Discord / Telegram / Phone *</label>
-                  <input
+                  <label htmlFor="findteammatepage-discord-telegram-phone" className="block font-bold mb-1">Discord / Telegram / Phone *</label>
+                  <input id="findteammatepage-discord-telegram-phone"
                     type="text"
                     required
                     minLength={2}
@@ -389,14 +414,14 @@ export default function FindTeammatePage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 bg-[var(--accent)] hover:opacity-95 text-white font-bold py-2.5 rounded-full disabled:opacity-60"
+                  className="flex-1 bg-[var(--action)] hover:opacity-95 text-white font-bold py-2.5 rounded-full disabled:opacity-60"
                 >
                   {submitting ? 'Publishing…' : 'Publish Callout'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <ConfirmModal

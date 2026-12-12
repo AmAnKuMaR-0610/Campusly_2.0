@@ -1,3 +1,6 @@
+import Dialog from '../components/Dialog';
+import { useSearchSelection } from '../utils/useSearchSelection';
+import Pagination from '../components/Pagination';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search,
@@ -18,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   applyStallApi,
+  resolveAssetUrl,
   deleteStallApi,
   fetchEvents,
   fetchMyStalls,
@@ -33,6 +37,7 @@ const CATEGORY_TABS: Array<{ key: string; label: string; Icon: typeof LayoutGrid
   { key: 'food', label: 'Food & Bakery', Icon: Utensils },
   { key: 'fragrance', label: 'Perfumes', Icon: Sparkles },
   { key: 'posters', label: 'Posters & Art', Icon: Palette },
+  { key: 'other', label: 'Other', Icon: ShoppingBag },
   { key: 'accessories', label: 'Accessories', Icon: ShoppingBag },
 ];
 
@@ -54,7 +59,7 @@ function categoryVisual(category: StallCategory, index: number) {
       return {
         label: 'FOOD & BAKERY',
         headerBg: 'bg-orange-50/90 dark:bg-[#2a1d17]',
-        headerText: 'text-orange-700 dark:text-orange-300',
+        headerText: 'text-orange-800 dark:text-orange-300',
         TileIcon: icons[index % icons.length],
         tileClass: colors[index % colors.length],
       };
@@ -71,17 +76,17 @@ function categoryVisual(category: StallCategory, index: number) {
       return {
         label: 'POSTERS & ART',
         headerBg: 'bg-sky-50/90 dark:bg-sky-950/35',
-        headerText: 'text-sky-700 dark:text-sky-300',
+        headerText: 'text-sky-800 dark:text-sky-300',
         TileIcon: Palette,
         tileClass: 'bg-sky-500 text-white',
       };
     default:
       return {
-        label: 'ACCESSORIES',
+        label: category === 'other' ? 'OTHER' : 'ACCESSORIES',
         headerBg: 'bg-emerald-50/90 dark:bg-emerald-950/35',
-        headerText: 'text-emerald-700 dark:text-emerald-300',
+        headerText: 'text-emerald-800 dark:text-emerald-300',
         TileIcon: ShoppingBag,
-        tileClass: 'bg-emerald-600 text-white',
+        tileClass: 'bg-emerald-800 text-white',
       };
   }
 }
@@ -89,13 +94,15 @@ function categoryVisual(category: StallCategory, index: number) {
 export default function StallsPage() {
   const { showToast } = useToast();
 
-  const [festMeta, setFestMeta] = useState({ title: 'Protocol Week 2027', dateRange: '15 – 19 July' });
+  const [festMeta, setFestMeta] = useState({ title: 'Fest Stalls', dateRange: '' });
   const [stalls, setStalls] = useState<CampusStall[]>([]);
   const [allTotal, setAllTotal] = useState(0);
   const [zoneCounts, setZoneCounts] = useState<Record<string, number>>({});
   const [myStalls, setMyStalls] = useState<CampusStall[]>([]);
   const [events, setEvents] = useState<CampusEvent[]>([]);
 
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -104,6 +111,7 @@ export default function StallsPage() {
   const [search, setSearch] = useState('');
 
   const [selectedStall, setSelectedStall] = useState<CampusStall | null>(null);
+  useSearchSelection<CampusStall>('stall', setSelectedStall);
   const [isApplyOpen, setIsApplyOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -141,7 +149,10 @@ export default function StallsPage() {
     if (imageInputRef.current) imageInputRef.current.value = '';
   };
 
+  const listRequest = useRef<symbol | null>(null);
   const loadData = useCallback(async () => {
+    const requestId = Symbol();
+    listRequest.current = requestId;
     setLoading(true);
     try {
       const [res, mine, evs] = await Promise.all([
@@ -149,30 +160,36 @@ export default function StallsPage() {
           category: selectedCategory,
           zone: selectedZone,
           q: search,
-          limit: 60,
+          limit: 12, page,
         }),
         fetchMyStalls().catch(() => []),
         fetchEvents({ limit: 30 }).catch(() => []),
       ]);
+      if (requestId !== listRequest.current) return;
       if (res.fest) setFestMeta(res.fest);
       setStalls(res.stalls);
+      setTotalPages(res.totalPages);
+      if (page > res.totalPages) setPage(res.totalPages);
       setAllTotal(res.allTotal ?? res.total);
       setZoneCounts(res.zoneCounts ?? {});
       setMyStalls(mine);
       setEvents(evs);
       setError('');
     } catch (err) {
-      setError(getErrorMessage(err));
+      if (requestId === listRequest.current) setError(getErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (requestId === listRequest.current) setLoading(false);
     }
-  }, [selectedCategory, selectedZone, search]);
+  }, [selectedCategory, selectedZone, search, page]);
 
   useEffect(() => {
     const t = setTimeout(() => {
       void loadData();
     }, 150);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      listRequest.current = null;
+    };
   }, [loadData]);
 
   const groupedByZone = useMemo(() => {
@@ -232,7 +249,7 @@ export default function StallsPage() {
       <section className="relative flex flex-col md:flex-row md:items-center justify-between gap-6 pt-1">
         <div className="space-y-2.5 max-w-xl z-10">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-3 py-0.5 rounded-full bg-[var(--accent)] text-white text-[11px] font-mono font-bold uppercase tracking-wider">
+            <span className="px-3 py-0.5 rounded-full bg-[var(--action)] text-white text-xs font-mono font-bold uppercase tracking-wider">
               FEST
             </span>
             <span className="px-3 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)]">
@@ -278,10 +295,10 @@ export default function StallsPage() {
               <button
                 key={key}
                 type="button"
-                onClick={() => setSelectedCategory(key)}
+                onClick={() => { setSelectedCategory(key); setPage(1); }}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                   active
-                    ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                    ? 'bg-[#29252A] text-white dark:bg-[var(--action)] dark:text-white shadow-sm'
                     : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -300,7 +317,7 @@ export default function StallsPage() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search pizza, chaat, perfume..."
             className="pl-9 pr-4 py-2 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] w-full sm:w-64 shadow-[var(--shadow-card)]"
           />
@@ -311,7 +328,7 @@ export default function StallsPage() {
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar text-xs">
         <button
           type="button"
-          onClick={() => setSelectedZone('all')}
+          onClick={() => { setSelectedZone('all'); setPage(1); }}
           className={`px-3.5 py-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${
             selectedZone === 'all'
               ? 'bg-[var(--accent-light)] text-[var(--accent)]'
@@ -327,7 +344,7 @@ export default function StallsPage() {
             <button
               key={z}
               type="button"
-              onClick={() => setSelectedZone(z)}
+              onClick={() => { setSelectedZone(z); setPage(1); }}
               className={`px-3.5 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors ${
                 active
                   ? 'bg-[var(--accent-light)] text-[var(--accent)] font-semibold'
@@ -343,7 +360,7 @@ export default function StallsPage() {
       {/* My Stall Applications Strip */}
       {myStalls.length > 0 && (
         <div className="campus-card p-4 space-y-2.5">
-          <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+          <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Your Stall Applications ({myStalls.length})
           </span>
           <div className="flex flex-wrap gap-2.5">
@@ -354,22 +371,23 @@ export default function StallsPage() {
               >
                 <span className="font-semibold text-[var(--text-primary)]">{s.name}</span>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                  className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full ${
                     s.status === 'APPROVED'
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                       : s.status === 'REJECTED'
                       ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-amber-500/15 text-amber-900 dark:text-amber-300'
                   }`}
                 >
                   {s.status}
                 </span>
+                {s.rejectionReason && <span className="text-sm text-rose-800 dark:text-rose-200">Feedback: {s.rejectionReason}</span>}
                 {s.status !== 'APPROVED' && (
                   <button
                     type="button"
                     onClick={() => void handleWithdraw(s.id)}
                     title="Withdraw application"
-                    className="text-[var(--text-secondary)] hover:text-rose-600"
+                    className="text-[var(--text-secondary)] hover:text-rose-800"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -393,11 +411,11 @@ export default function StallsPage() {
         </div>
       ) : error ? (
         <div className="campus-card p-8 text-center space-y-3">
-          <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+          <p className="text-sm text-rose-800 dark:text-rose-400">{error}</p>
           <button
             type="button"
             onClick={() => void loadData()}
-            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-[var(--action)] text-white text-xs font-semibold"
           >
             Retry
           </button>
@@ -443,15 +461,19 @@ export default function StallsPage() {
                           className={`${vis.headerBg} px-4 py-2.5 flex items-center justify-between border-b border-[var(--border)]/60`}
                         >
                           <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wide ${vis.headerText}`}
+                            className={`inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wide ${vis.headerText}`}
                           >
                             <Utensils size={12} /> {vis.label}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[10px] font-mono font-bold text-[var(--text-secondary)]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-mono font-bold text-[var(--text-secondary)]">
                             STALL #{stall.stallNumber}
                           </span>
                         </div>
 
+                        {stall.imageUrl && (
+                          <img src={resolveAssetUrl(stall.imageUrl) ?? undefined} alt={stall.name}
+                            loading="lazy" className="w-full h-32 object-cover" />
+                        )}
                         {/* Body */}
                         <div className="p-4 flex-1 flex flex-col justify-between relative">
                           <div>
@@ -489,14 +511,14 @@ export default function StallsPage() {
 
                           {stall.highlights.length > 0 && (
                             <div className="mt-4 relative z-10">
-                              <span className="block text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
+                              <span className="block text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
                                 Popular at Stall
                               </span>
                               <div className="flex flex-wrap gap-1.5 pr-12">
                                 {stall.highlights.slice(0, 3).map((item) => (
                                   <span
                                     key={item}
-                                    className="px-2.5 py-1 rounded-full bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-primary)]"
+                                    className="px-2.5 py-1 rounded-full bg-[var(--surface-secondary)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)]"
                                   >
                                     {item}
                                   </span>
@@ -517,11 +539,11 @@ export default function StallsPage() {
                         <div className="px-4 py-3 border-t border-[var(--border)]/70 flex items-center justify-between text-xs relative z-10">
                           {isPopular ? (
                             <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)]">
-                              <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
+                              <span className="w-2 h-2 rounded-full bg-[var(--action)]" />
                               Popular • {stall.waitTimeMinutes || 10}m Queue
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300">
                               <span className="w-2 h-2 rounded-full bg-emerald-500" />
                               Open • No Wait
                             </span>
@@ -530,7 +552,7 @@ export default function StallsPage() {
                           <button
                             type="button"
                             aria-label={`Inspect ${stall.name}`}
-                            className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--accent)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
+                            className="w-8 h-8 rounded-full bg-[var(--surface-secondary)] group-hover:bg-[var(--action)] group-hover:text-white text-[var(--text-primary)] border border-[var(--border)] flex items-center justify-center transition-colors"
                           >
                             <ArrowRight size={14} />
                           </button>
@@ -545,11 +567,12 @@ export default function StallsPage() {
         </div>
       )}
 
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
       {/* Stall Detail Modal */}
       {selectedStall && (
-        <div
+        <Dialog label="Stall details"
           className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setSelectedStall(null)}
+          onDismiss={() => setSelectedStall(null)}
         >
           <div
             className="w-full max-w-md rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
@@ -557,14 +580,14 @@ export default function StallsPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
                   STALL #{selectedStall.stallNumber} • {selectedStall.zone}
                 </span>
                 <h2 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">
                   {selectedStall.name}
                 </h2>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => setSelectedStall(null)}
                 className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
@@ -573,6 +596,10 @@ export default function StallsPage() {
               </button>
             </div>
 
+            {selectedStall.imageUrl && (
+              <img src={resolveAssetUrl(selectedStall.imageUrl) ?? undefined} alt={selectedStall.name}
+                className="max-h-56 w-full rounded-xl object-contain" />
+            )}
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {selectedStall.description}
             </p>
@@ -594,7 +621,7 @@ export default function StallsPage() {
 
             {selectedStall.highlights.length > 0 && (
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-secondary)]">
+                <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-secondary)]">
                   Menu / Featured Items
                 </span>
                 <div className="flex flex-wrap gap-1.5 mt-2">
@@ -610,14 +637,14 @@ export default function StallsPage() {
               </div>
             )}
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Apply for Stall Modal */}
       {isApplyOpen && (
-        <div
+        <Dialog label="Apply for a stall"
           className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setIsApplyOpen(false)}
+          onDismiss={() => setIsApplyOpen(false)}
         >
           <div
             className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
@@ -625,7 +652,7 @@ export default function StallsPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-bold">Apply for a Fest Stall</h2>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => setIsApplyOpen(false)}
                 className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
@@ -636,8 +663,8 @@ export default function StallsPage() {
 
             <form onSubmit={handleApply} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Stall Name *</label>
-                <input
+                <label htmlFor="stallspage-stall-name" className="block font-semibold mb-1">Stall Name *</label>
+                <input id="stallspage-stall-name"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -648,8 +675,8 @@ export default function StallsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Category *</label>
-                  <select
+                  <label htmlFor="stallspage-category" className="block font-semibold mb-1">Category *</label>
+                  <select id="stallspage-category"
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
@@ -662,8 +689,8 @@ export default function StallsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Campus Zone *</label>
-                  <select
+                  <label htmlFor="stallspage-campus-zone" className="block font-semibold mb-1">Campus Zone *</label>
+                  <select id="stallspage-campus-zone"
                     value={form.zone}
                     onChange={(e) => setForm({ ...form, zone: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
@@ -679,8 +706,8 @@ export default function StallsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Exact Bay / Spot *</label>
-                  <input
+                  <label htmlFor="stallspage-exact-bay-spot" className="block font-semibold mb-1">Exact Bay / Spot *</label>
+                  <input id="stallspage-exact-bay-spot"
                     required
                     value={form.exactSpot}
                     onChange={(e) => setForm({ ...form, exactSpot: e.target.value })}
@@ -689,8 +716,8 @@ export default function StallsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Price Range *</label>
-                  <input
+                  <label htmlFor="stallspage-price-range" className="block font-semibold mb-1">Price Range *</label>
+                  <input id="stallspage-price-range"
                     required
                     value={form.priceRange}
                     onChange={(e) => setForm({ ...form, priceRange: e.target.value })}
@@ -700,8 +727,8 @@ export default function StallsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Description *</label>
-                <textarea
+                <label htmlFor="stallspage-description" className="block font-semibold mb-1">Description *</label>
+                <textarea id="stallspage-description"
                   required
                   rows={2}
                   value={form.description}
@@ -713,8 +740,8 @@ export default function StallsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Popular Items (comma-separated)</label>
-                  <input
+                  <label htmlFor="stallspage-popular-items-comma-separated" className="block font-semibold mb-1">Popular Items (comma-separated)</label>
+                  <input id="stallspage-popular-items-comma-separated"
                     value={form.highlights}
                     onChange={(e) => setForm({ ...form, highlights: e.target.value })}
                     placeholder="Cold Brew, Croissant"
@@ -722,8 +749,8 @@ export default function StallsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Linked Event (Optional)</label>
-                  <select
+                  <label htmlFor="stallspage-linked-event-optional" className="block font-semibold mb-1">Linked Event (Optional)</label>
+                  <select id="stallspage-linked-event-optional"
                     value={form.eventId}
                     onChange={(e) => setForm({ ...form, eventId: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)]"
@@ -739,10 +766,10 @@ export default function StallsPage() {
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">
+                <label htmlFor="stallspage-stall-photo-optional-jpg-png-webp-max-2-mb" className="block font-semibold mb-1">
                   Stall Photo (Optional, JPG/PNG/WebP • max 2 MB)
                 </label>
-                <input
+                <input id="stallspage-stall-photo-optional-jpg-png-webp-max-2-mb"
                   ref={imageInputRef}
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -750,7 +777,7 @@ export default function StallsPage() {
                   className="text-xs text-[var(--text-secondary)]"
                 />
                 {imageFile && (
-                  <div className="mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px]">
+                  <div className="mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-xs">
                     <span className="truncate">
                       {imageFile.name} ({formatFileSize(imageFile.size)})
                     </span>
@@ -758,14 +785,14 @@ export default function StallsPage() {
                       type="button"
                       onClick={clearStallImage}
                       aria-label="Remove stall photo"
-                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-600 shrink-0"
+                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-800 shrink-0"
                     >
                       <X size={13} />
                     </button>
                   </div>
                 )}
                 {imageError && (
-                  <p className="mt-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  <p className="mt-1.5 text-xs font-semibold text-rose-800 dark:text-rose-400">
                     {imageError}
                   </p>
                 )}
@@ -782,14 +809,14 @@ export default function StallsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-full bg-[var(--accent)] text-white font-semibold disabled:opacity-50"
+                  className="px-5 py-2 rounded-full bg-[var(--action)] text-white font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Submit Application'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

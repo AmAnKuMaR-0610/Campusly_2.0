@@ -30,6 +30,7 @@ function applyThemeClass(pref?: string | null) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [offline, setOffline] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(!!localStorage.getItem(TOKEN_KEY));
 
@@ -45,7 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(res.data.user);
         applyThemeClass(res.data.user?.themePreference);
       })
-      .catch(() => localStorage.removeItem(TOKEN_KEY))
+      .catch(() => {
+        if (localStorage.getItem(TOKEN_KEY)) setOffline(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -92,6 +95,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user, loading, login, register, logout, refreshUser, setUserState]
   );
 
+  if (offline) return (
+    <main className="grid min-h-screen place-items-center">
+      <div className="campus-card p-8 space-y-4" role="alert">
+        <h1 className="text-xl font-bold">Unable to connect to Campusly</h1>
+        <p>Your session is saved. Check your connection and try again.</p>
+        <button className="campus-btn-dark rounded-xl px-4 py-2" onClick={() => location.reload()}>Retry</button>
+      </div>
+    </main>
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

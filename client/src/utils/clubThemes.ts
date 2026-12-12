@@ -191,3 +191,7 @@ export function getClubTheme(themeKey?: string | null): ClubVisualTheme {
   if (!themeKey) return THEMES.default;
   return THEMES[themeKey.toLowerCase()] ?? THEMES.default;
 }
+
+export const THEME_PRESETS = Object.entries(THEMES).map(([key, theme]) => ({
+  key, label: theme.label, accent: theme.accentHex, bg: theme.gradientClass,
+}));

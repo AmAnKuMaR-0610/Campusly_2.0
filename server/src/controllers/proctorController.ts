@@ -1,3 +1,4 @@
+import type { Prisma } from "../generated/prisma/client";
 import { RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../config/db";
@@ -60,7 +61,7 @@ export const decideEvent: RequestHandler = async (req, res) => {
 
   const updated = await prisma.$transaction(async (tx) => {
     const u = await tx.event.update({
-      where: { id: ev.id },
+      where: { id: ev.id, status: "PENDING" },
       data: {
         status: body.decision,
         approvedPoints: body.decision === "APPROVED" ? finalPoints : null,
@@ -157,7 +158,7 @@ export const decideActivity: RequestHandler = async (req, res) => {
 
   const updated = await prisma.$transaction(async (tx) => {
     const u = await tx.activity.update({
-      where: { id: act.id },
+      where: { id: act.id, status: "pending" },
       data: {
         status: body.status,
         points: body.status === "verified" ? nextPoints : act.points,
@@ -257,7 +258,7 @@ export const decideStall: RequestHandler = async (req, res) => {
 
   const updated = await prisma.$transaction(async (tx) => {
     const u = await tx.stall.update({
-      where: { id: stall.id },
+      where: { id: stall.id, status: "PENDING" },
       data: {
         status: body.decision,
         rejectionReason: body.decision === "REJECTED" ? body.reason! : null,
@@ -298,7 +299,7 @@ export const decideStall: RequestHandler = async (req, res) => {
 export const listStudents: RequestHandler = async (req, res) => {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
   const branch = typeof req.query.branch === "string" && req.query.branch !== "ALL" ? req.query.branch : undefined;
-  const where: any = { role: { in: ["STUDENT", "COORDINATOR"] } };
+  const where: Prisma.UserWhereInput = { role: { in: ["STUDENT", "COORDINATOR"] } };
   if (branch) where.branch = { equals: branch, mode: "insensitive" };
   if (q) {
     where.OR = [
@@ -322,7 +323,7 @@ export const listStudents: RequestHandler = async (req, res) => {
       role: true,
       coordinatorClubId: true,
       coordinatorOf: { select: { id: true, name: true, code: true } },
-      activities: { where: { status: "verified" }, select: { points: true } },
+      targetPoints: true, activities: { where: { status: "verified" }, select: { points: true } },
     },
   });
 
@@ -338,6 +339,7 @@ export const listStudents: RequestHandler = async (req, res) => {
       role: u.role,
       coordinatorClubId: u.coordinatorClubId,
       coordinatorClub: u.coordinatorOf,
+      targetPoints: u.targetPoints,
       activityPoints: u.activities.reduce((sum, a) => sum + a.points, 0),
     })),
   });
@@ -345,7 +347,7 @@ export const listStudents: RequestHandler = async (req, res) => {
 
 export const listCoordinators: RequestHandler = async (req, res) => {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const where: any = { role: { in: ["STUDENT", "COORDINATOR"] } };
+  const where: Prisma.UserWhereInput = { role: { in: ["STUDENT", "COORDINATOR"] } };
   if (q) {
     where.OR = [
       { name: { contains: q, mode: "insensitive" } },
@@ -487,7 +489,7 @@ export const updateStudentProfile: RequestHandler = async (req, res) => {
           role: true,
           coordinatorClubId: true,
           coordinatorOf: { select: { id: true, name: true, code: true } },
-          activities: { where: { status: "verified" }, select: { points: true } },
+          targetPoints: true, activities: { where: { status: "verified" }, select: { points: true } },
         },
       });
 
@@ -520,11 +522,12 @@ export const updateStudentProfile: RequestHandler = async (req, res) => {
         role: updated.role,
         coordinatorClubId: updated.coordinatorClubId,
         coordinatorClub: updated.coordinatorOf,
+        targetPoints: updated.targetPoints,
         activityPoints: updated.activities.reduce((sum, a) => sum + a.points, 0),
       },
     });
-  } catch (e: any) {
-    if (e?.code === "P2002") throw new HttpError(409, "That USN is already taken by another student");
+  } catch (e) {
+    if (e instanceof Error && "code" in e && e.code === "P2002") throw new HttpError(409, "That USN is already taken by another student");
     throw e;
   }
 };

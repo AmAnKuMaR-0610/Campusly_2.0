@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { campusDate } from '../utils/campusDate';
+import Dialog from './Dialog';
+import { useEffect, useRef, useState } from 'react';
 import { X, CalendarPlus, Save, Send, UploadCloud } from 'lucide-react';
 import type { CampusEvent, Club, EventCategory } from '../types';
 import {
@@ -69,12 +71,12 @@ function EventFormDialog({
   const [startTime, setStartTime] = useState(() =>
     initialEvent
       ? toInputDateTime(initialEvent.startTimeIso)
-      : `${new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)}T10:00`
+      : `${campusDate(2)}T10:00`
   );
   const [endTime, setEndTime] = useState(() =>
     initialEvent
       ? toInputDateTime(initialEvent.endTimeIso)
-      : `${new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)}T13:00`
+      : `${campusDate(2)}T13:00`
   );
   const [points, setPoints] = useState(
     initialEvent?.proposedPoints ?? initialEvent?.points ?? 10
@@ -99,6 +101,11 @@ function EventFormDialog({
   const [coordContact, setCoordContact] = useState(firstCoord?.contact ?? user?.email ?? '');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [createdDraft, setCreatedDraft] = useState<CampusEvent | null>(null);
+  useEffect(() => () => {
+    if (posterPreview?.startsWith('blob:')) URL.revokeObjectURL(posterPreview);
+  }, [posterPreview]);
 
   const effectiveClubId = lockedClubId || clubId || clubs[0]?.id || '';
 
@@ -168,17 +175,23 @@ function EventFormDialog({
             },
           ]
         : initialEvent?.coordinators ?? [],
-      submit: submitForApproval,
+      submit: submitForApproval && !posterFile,
     };
 
     setSubmitting(true);
     try {
-      let saved = isEdit
-        ? await updateEventApi(initialEvent!.id, payload)
-        : await createEventApi(payload);
+      const existing = initialEvent ?? createdDraft;
+      let saved = existing ? await updateEventApi(existing.id, payload) : await createEventApi(payload);
+      if (!isEdit && posterFile) {
+        setCreatedDraft(saved);
+        onSaved(saved, Boolean(createdDraft));
+      }
 
       if (posterFile) {
         saved = await uploadEventPosterApi(saved.id, posterFile);
+        if (submitForApproval && saved.status !== 'PENDING') {
+          saved = await updateEventApi(saved.id, { submit: true });
+        }
       }
 
       showToast(
@@ -189,7 +202,7 @@ function EventFormDialog({
           : 'Event saved as draft',
         'success'
       );
-      onSaved(saved, isEdit);
+      onSaved(saved, isEdit || Boolean(createdDraft || posterFile));
       onClose();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -199,9 +212,9 @@ function EventFormDialog({
   };
 
   return (
-    <div
+    <Dialog label="Event editor"
       className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
+      onDismiss={onClose}
     >
       <div
         className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
@@ -212,7 +225,7 @@ function EventFormDialog({
             <CalendarPlus size={16} className="text-[var(--accent)]" />
             <span>{isEdit ? 'Edit Club Event' : 'Create Club Event'}</span>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-full campus-btn-secondary"
           >
@@ -228,22 +241,22 @@ function EventFormDialog({
           className="p-5 overflow-y-auto space-y-4 text-xs font-mono"
         >
           {isEdit && initialEvent?.status === 'APPROVED' && user?.role === 'COORDINATOR' && (
-            <div className="p-3 bg-amber-500/12 border border-amber-500/35 rounded-xl text-amber-800 dark:text-amber-300 text-[11px]">
+            <div className="p-3 bg-amber-500/12 border border-amber-500/35 rounded-xl text-amber-800 dark:text-amber-300 text-xs">
               Note: Editing schedule, venue, or proposed points on an approved event sends it back to
               <strong> PENDING</strong> for Proctor re-approval.
             </div>
           )}
 
           {error && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/40 rounded-xl text-rose-600 dark:text-rose-300 font-bold">
+            <div className="p-3 bg-rose-500/10 border border-rose-500/40 rounded-xl text-rose-800 dark:text-rose-300 font-bold">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Event Title *</label>
-              <input
+              <label htmlFor="eventformmodal-event-title" className="block font-bold mb-1 text-[var(--text-secondary)]">Event Title *</label>
+              <input id="eventformmodal-event-title"
                 type="text"
                 required
                 minLength={3}
@@ -256,19 +269,19 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Organizing Club *</label>
+              <label htmlFor="eventformmodal-organizing" className="block font-bold mb-1 text-[var(--text-secondary)]">Organizing Club *</label>
               {lockedClubId ? (
                 <div className="w-full campus-input rounded-xl p-2.5 flex items-center justify-between gap-2 opacity-90 cursor-not-allowed">
                   <span className="font-semibold truncate">
                     {clubs.find((c) => c.id === lockedClubId)?.name ?? user?.coordinatorClub?.name}{' '}
                     ({clubs.find((c) => c.id === lockedClubId)?.code ?? user?.coordinatorClub?.code})
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-light)] text-[var(--accent)] shrink-0">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--accent-light)] text-[var(--accent)] shrink-0">
                     Fixed to your club
                   </span>
                 </div>
               ) : (
-                <select
+                <select id="eventformmodal-organizing"
                   required
                   value={effectiveClubId}
                   onChange={(e) => setClubId(e.target.value)}
@@ -284,8 +297,8 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Category *</label>
-              <select
+              <label htmlFor="eventformmodal-category" className="block font-bold mb-1 text-[var(--text-secondary)]">Category *</label>
+              <select id="eventformmodal-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as EventCategory)}
                 className="w-full campus-input rounded-xl p-2.5"
@@ -300,8 +313,8 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Start Date &amp; Time (IST) *</label>
-              <input
+              <label htmlFor="eventformmodal-start-date-amp-time-ist" className="block font-bold mb-1 text-[var(--text-secondary)]">Start Date &amp; Time (IST) *</label>
+              <input id="eventformmodal-start-date-amp-time-ist"
                 type="datetime-local"
                 required
                 value={startTime}
@@ -311,8 +324,8 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">End Date &amp; Time (IST) *</label>
-              <input
+              <label htmlFor="eventformmodal-end-date-amp-time-ist" className="block font-bold mb-1 text-[var(--text-secondary)]">End Date &amp; Time (IST) *</label>
+              <input id="eventformmodal-end-date-amp-time-ist"
                 type="datetime-local"
                 required
                 value={endTime}
@@ -322,8 +335,8 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Venue *</label>
-              <input
+              <label htmlFor="eventformmodal-venue" className="block font-bold mb-1 text-[var(--text-secondary)]">Venue *</label>
+              <input id="eventformmodal-venue"
                 type="text"
                 required
                 placeholder="e.g., Auditorium 1, Platinum Block"
@@ -335,8 +348,8 @@ function EventFormDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Total Seats *</label>
-                <input
+                <label htmlFor="eventformmodal-total-seats" className="block font-bold mb-1 text-[var(--text-secondary)]">Total Seats *</label>
+                <input id="eventformmodal-total-seats"
                   type="number"
                   required
                   min={1}
@@ -347,8 +360,8 @@ function EventFormDialog({
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Proposed Points (0–50)</label>
-                <input
+                <label htmlFor="eventformmodal-proposed-points-0-50" className="block font-bold mb-1 text-[var(--text-secondary)]">Proposed Points (0–50)</label>
+                <input id="eventformmodal-proposed-points-0-50"
                   type="number"
                   required
                   min={0}
@@ -361,8 +374,8 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Eligibility *</label>
-              <input
+              <label htmlFor="eventformmodal-eligibility" className="block font-bold mb-1 text-[var(--text-secondary)]">Eligibility *</label>
+              <input id="eventformmodal-eligibility"
                 type="text"
                 required
                 value={eligibility}
@@ -372,8 +385,8 @@ function EventFormDialog({
             </div>
 
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">Entry Fee</label>
-              <input
+              <label htmlFor="eventformmodal-entry-fee" className="block font-bold mb-1 text-[var(--text-secondary)]">Entry Fee</label>
+              <input id="eventformmodal-entry-fee"
                 type="text"
                 value={entryFee}
                 onChange={(e) => setEntryFee(e.target.value)}
@@ -383,8 +396,8 @@ function EventFormDialog({
           </div>
 
           <div>
-            <label className="block font-bold mb-1 text-[var(--text-secondary)]">Short Summary * (max 300 chars)</label>
-            <input
+            <label htmlFor="eventformmodal-short-summary-max-300-chars" className="block font-bold mb-1 text-[var(--text-secondary)]">Short Summary * (max 300 chars)</label>
+            <input id="eventformmodal-short-summary-max-300-chars"
               type="text"
               required
               maxLength={300}
@@ -395,8 +408,8 @@ function EventFormDialog({
           </div>
 
           <div>
-            <label className="block font-bold mb-1 text-[var(--text-secondary)]">Full Description *</label>
-            <textarea
+            <label htmlFor="eventformmodal-full-description" className="block font-bold mb-1 text-[var(--text-secondary)]">Full Description *</label>
+            <textarea id="eventformmodal-full-description"
               required
               rows={3}
               value={fullDesc}
@@ -408,9 +421,8 @@ function EventFormDialog({
           {/* Poster Upload + Gradient Fallback */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold mb-1 text-[var(--text-secondary)]">
-                Event Poster (JPG/PNG/WebP • Max 2 MB)
-              </label>
+              <span className="block font-bold mb-1 text-[var(--text-secondary)]">Event Poster (JPG/PNG/WebP • Max 2 MB)
+              </span>
               <label className="flex items-center justify-center gap-2 p-3 border border-dashed border-[var(--border)] rounded-xl bg-[var(--surface-secondary)] text-[var(--text-primary)] cursor-pointer hover:border-[var(--accent)] transition-colors">
                 <UploadCloud size={15} className="text-[var(--accent)] shrink-0" />
                 <span className="truncate">
@@ -421,12 +433,12 @@ function EventFormDialog({
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   onChange={handlePosterPick}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
               {(posterFile || posterPreview) && (
                 <div className="mt-2 space-y-2">
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-[11px]">
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] text-xs">
                     <span className="truncate">
                       {posterFile
                         ? `${posterFile.name} (${formatFileSize(posterFile.size)})`
@@ -436,7 +448,7 @@ function EventFormDialog({
                       type="button"
                       onClick={clearPosterSelection}
                       aria-label="Remove poster"
-                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-600 shrink-0"
+                      className="p-0.5 rounded-full hover:bg-[var(--surface)] text-[var(--text-secondary)] hover:text-rose-800 shrink-0"
                     >
                       <X size={13} />
                     </button>
@@ -454,8 +466,8 @@ function EventFormDialog({
 
             <div className="space-y-3">
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Fallback Gradient</label>
-                <select
+                <label htmlFor="eventformmodal-fallback-gradient" className="block font-bold mb-1 text-[var(--text-secondary)]">Fallback Gradient</label>
+                <select id="eventformmodal-fallback-gradient"
                   value={posterBg}
                   onChange={(e) => setPosterBg(e.target.value)}
                   className="w-full campus-input rounded-xl p-2"
@@ -468,8 +480,8 @@ function EventFormDialog({
                 </select>
               </div>
               <div>
-                <label className="block font-bold mb-1 text-[var(--text-secondary)]">Prerequisites (1 per line)</label>
-                <textarea
+                <label htmlFor="eventformmodal-prerequisites-1-per-line" className="block font-bold mb-1 text-[var(--text-secondary)]">Prerequisites (1 per line)</label>
+                <textarea id="eventformmodal-prerequisites-1-per-line"
                   rows={2}
                   value={prereqsText}
                   onChange={(e) => setPrereqsText(e.target.value)}
@@ -480,27 +492,27 @@ function EventFormDialog({
           </div>
 
           <div className="p-3 border border-[var(--border)] rounded-xl bg-[var(--surface-secondary)]/50">
-            <span className="block font-bold uppercase text-[10px] text-[var(--text-secondary)] mb-2">
+            <span className="block font-bold uppercase text-xs text-[var(--text-secondary)] mb-2">
               Primary Coordinator Contact
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
-                placeholder="Name"
+                aria-label="Coordinator Name" placeholder="Name"
                 value={coordName}
                 onChange={(e) => setCoordName(e.target.value)}
                 className="campus-input rounded-lg p-2"
               />
               <input
                 type="text"
-                placeholder="Role"
+                aria-label="Coordinator Role" placeholder="Role"
                 value={coordRole}
                 onChange={(e) => setCoordRole(e.target.value)}
                 className="campus-input rounded-lg p-2"
               />
               <input
                 type="text"
-                placeholder="Email or Phone"
+                aria-label="Coordinator Email or Phone" placeholder="Email or Phone"
                 value={coordContact}
                 onChange={(e) => setCoordContact(e.target.value)}
                 className="campus-input rounded-lg p-2"
@@ -527,13 +539,13 @@ function EventFormDialog({
               type="button"
               disabled={submitting}
               onClick={() => saveEvent(true)}
-              className="px-5 py-2 bg-[var(--accent)] hover:opacity-95 text-white rounded-full font-bold flex items-center gap-1.5 disabled:opacity-60"
+              className="px-5 py-2 bg-[var(--action)] hover:opacity-95 text-white rounded-full font-bold flex items-center gap-1.5 disabled:opacity-60"
             >
               <Send size={14} /> {submitting ? 'Submitting…' : 'Save & Submit for Approval'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }

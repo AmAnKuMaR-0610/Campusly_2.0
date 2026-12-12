@@ -1,3 +1,4 @@
+import Dialog from '../components/Dialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Clock,
@@ -23,17 +24,17 @@ function slotHeaderTint(item: CalendarTimelineItem) {
   if (item.slotStatus === 'overlap') {
     return {
       barBg: 'bg-orange-50/90 dark:bg-[#2a1d17]',
-      clubText: 'text-orange-700 dark:text-orange-300',
+      clubText: 'text-orange-800 dark:text-orange-300',
       dotColor: 'bg-amber-500 ring-amber-500/20',
-      pillClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+      pillClass: 'bg-amber-500/15 text-amber-900 dark:text-amber-300',
       pillLabel: '⚠ Overlap Detected',
     };
   }
   if (item.slotStatus === 'saved') {
     return {
       barBg: 'bg-lime-50/90 dark:bg-lime-950/30',
-      clubText: 'text-lime-700 dark:text-lime-300',
-      dotColor: 'bg-[var(--accent)] ring-[var(--accent)]/20',
+      clubText: 'text-lime-800 dark:text-lime-300',
+      dotColor: 'bg-[var(--action)] ring-[var(--accent)]/20',
       pillClass:
         'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]',
       pillLabel: 'Saved Session',
@@ -42,9 +43,9 @@ function slotHeaderTint(item: CalendarTimelineItem) {
   if (item.slotStatus === 'attended') {
     return {
       barBg: 'bg-emerald-50/90 dark:bg-emerald-950/30',
-      clubText: 'text-emerald-700 dark:text-emerald-300',
+      clubText: 'text-emerald-800 dark:text-emerald-300',
       dotColor: 'bg-emerald-500 ring-emerald-500/20',
-      pillClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+      pillClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
       pillLabel: '✓ Attended',
     };
   }
@@ -52,7 +53,7 @@ function slotHeaderTint(item: CalendarTimelineItem) {
     barBg: 'bg-indigo-50/90 dark:bg-indigo-950/35',
     clubText: 'text-indigo-700 dark:text-indigo-300',
     dotColor: 'bg-indigo-600 ring-indigo-500/20',
-    pillClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    pillClass: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
     pillLabel: '✓ Confirmed Slot',
   };
 }
@@ -148,7 +149,7 @@ export default function CalendarPage() {
           : prev
       );
       showToast(
-        res.reminderEnabled ? 'Reminder enabled for this session' : 'Reminder turned off',
+        res.reminderEnabled ? 'Added to your in-app reminders' : 'Reminder turned off',
         'success'
       );
       await refreshCounts();
@@ -216,11 +217,11 @@ export default function CalendarPage() {
         </div>
       ) : error ? (
         <div className="campus-card p-8 text-center space-y-3">
-          <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+          <p className="text-sm text-rose-800 dark:text-rose-400">{error}</p>
           <button
             type="button"
             onClick={() => void loadCalendar()}
-            className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+            className="px-4 py-2 rounded-xl bg-[var(--action)] text-white text-xs font-semibold"
           >
             Retry
           </button>
@@ -232,7 +233,7 @@ export default function CalendarPage() {
             {/* 1. Next Up On Campus */}
             <div className="campus-card p-5 flex flex-col justify-between">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
                   <Clock size={12} /> Next Up On Campus
                 </span>
                 {kpi?.nextEvent ? (
@@ -253,7 +254,7 @@ export default function CalendarPage() {
                 )}
               </div>
               {kpi?.nextEvent && (
-                <p className="mt-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                <p className="mt-3 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                   ● {kpi.nextEvent.seatLabel}
                 </p>
               )}
@@ -269,11 +270,11 @@ export default function CalendarPage() {
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-amber-900 dark:text-amber-400">
                     <AlertTriangle size={12} className="shrink-0" /> Schedule Overlaps
                   </span>
                   {(kpi?.conflictCount ?? 0) > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-semibold whitespace-nowrap shrink-0">
                       Action Required
                     </span>
                   )}
@@ -291,7 +292,7 @@ export default function CalendarPage() {
                   </>
                 ) : (
                   <>
-                    <h2 className="font-display font-bold text-base text-emerald-700 dark:text-emerald-400 mt-2">
+                    <h2 className="font-display font-bold text-base text-emerald-800 dark:text-emerald-400 mt-2">
                       0 Conflicts Detected
                     </h2>
                     <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -315,17 +316,17 @@ export default function CalendarPage() {
             {/* 3. Completed Participation */}
             <div className="campus-card p-5 flex flex-col justify-between">
               <div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
                   <CheckCircle2 size={12} /> Completed Participation
                 </span>
                 <h2 className="font-display font-bold text-base text-[var(--text-primary)] mt-2">
                   {kpi?.completedCount ?? 0} Events Attended
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  {kpi?.loggedPoints ?? 0} AICTE activity points already logged
+                  {kpi?.loggedPoints ?? 0} verified AICTE activity points
                 </p>
               </div>
-              <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 size={13} />
                 {kpi?.allVerified
                   ? 'All certificates verified in portfolio'
@@ -351,7 +352,7 @@ export default function CalendarPage() {
                     onClick={() => setActiveTab(t.key as typeof activeTab)}
                     className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                       active
-                        ? 'bg-[#29252A] text-white dark:bg-[var(--accent)] dark:text-white shadow-sm'
+                        ? 'bg-[#29252A] text-white dark:bg-[var(--action)] dark:text-white shadow-sm'
                         : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -362,7 +363,7 @@ export default function CalendarPage() {
             </div>
 
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Autonomous Odd Semester 2026
+              Campus time · IST
             </span>
           </div>
 
@@ -393,12 +394,12 @@ export default function CalendarPage() {
                         className={`${tint.barBg} px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/60`}
                       >
                         <span
-                          className={`text-[11px] font-mono font-bold tracking-wide truncate ${tint.clubText}`}
+                          className={`text-xs font-mono font-bold tracking-wide truncate ${tint.clubText}`}
                         >
                           {headerTitle}
                         </span>
                         <span
-                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${tint.pillClass}`}
+                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${tint.pillClass}`}
                         >
                           {tint.pillLabel}
                         </span>
@@ -408,7 +409,7 @@ export default function CalendarPage() {
                       <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
                           <div className="w-12 h-13 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex flex-col items-center justify-center shrink-0 py-1.5">
-                            <span className="text-[10px] font-mono font-semibold text-[var(--text-secondary)] uppercase leading-none">
+                            <span className="text-xs font-mono font-semibold text-[var(--text-secondary)] uppercase leading-none">
                               {item.displayDate.month}
                             </span>
                             <span className="text-lg font-display font-bold text-[var(--text-primary)] leading-tight mt-0.5">
@@ -443,7 +444,7 @@ export default function CalendarPage() {
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                          <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="text-xs font-mono font-semibold text-emerald-800 dark:text-emerald-300">
                             +{item.points} Pts
                           </span>
 
@@ -451,7 +452,7 @@ export default function CalendarPage() {
                             <button
                               type="button"
                               onClick={() => openClashResolverFor(item)}
-                              className="px-4 py-2 rounded-full bg-[#D99A36] hover:opacity-90 text-white text-xs font-semibold shadow-xs transition-opacity"
+                              className="px-4 py-2 rounded-full bg-amber-800 hover:bg-amber-900 text-white text-xs font-semibold shadow-xs transition-opacity"
                             >
                               Resolve Clash
                             </button>
@@ -471,7 +472,7 @@ export default function CalendarPage() {
                                 </>
                               ) : (
                                 <>
-                                  <Bell size={13} /> Set Reminder
+                                  <Bell size={13} /> Save Reminder
                                 </>
                               )}
                             </button>
@@ -489,9 +490,9 @@ export default function CalendarPage() {
 
       {/* Clash Resolution Modal */}
       {clashModal && (
-        <div
+        <Dialog label="Resolve schedule clash"
           className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setClashModal(null)}
+          onDismiss={() => setClashModal(null)}
         >
           <div
             className="w-full max-w-md rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4"
@@ -499,14 +500,14 @@ export default function CalendarPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-[11px] font-mono font-bold uppercase text-amber-600">
+                <span className="text-xs font-mono font-bold uppercase text-amber-600">
                   Resolve Schedule Clash ({clashModal.overlapLabel})
                 </span>
                 <h2 className="font-display text-lg font-bold mt-0.5">
                   Choose Which Session to Keep
                 </h2>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => setClashModal(null)}
                 className="p-1.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
@@ -529,7 +530,7 @@ export default function CalendarPage() {
                 }
                 className="w-full text-left p-3.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-secondary)] hover:border-[var(--accent)] transition-colors"
               >
-                <span className="text-[10px] font-mono font-bold text-emerald-600 uppercase">
+                <span className="text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300 uppercase">
                   Option A — Keep
                 </span>
                 <p className="font-semibold text-sm text-[var(--text-primary)] mt-0.5">
@@ -545,7 +546,7 @@ export default function CalendarPage() {
                 }
                 className="w-full text-left p-3.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-secondary)] hover:border-[var(--accent)] transition-colors"
               >
-                <span className="text-[10px] font-mono font-bold text-amber-600 uppercase">
+                <span className="text-xs font-mono font-bold text-amber-600 uppercase">
                   Option B — Keep Instead
                 </span>
                 <p className="font-semibold text-sm text-[var(--text-primary)] mt-0.5">
@@ -554,7 +555,7 @@ export default function CalendarPage() {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

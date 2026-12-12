@@ -1,3 +1,4 @@
+import { removeStoredFile } from "../services/storageService";
 import { RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../config/db";
@@ -13,7 +14,7 @@ const SAMPLE_THEMES: Record<string, { bg1: string; bg2: string; badge: string; l
   "sample://hardware": { bg1: "#1E293B", bg2: "#0284C7", badge: "Hardware", label: "ENGINEERING DESIGN MERIT" },
 };
 
-function renderSampleCertSvg(key: string, title: string, category: string, points: number, dateStr: string) {
+function renderSampleCertSvg(key: string, title: string, category: string, points: number, dateStr: string, status: string) {
   const t = SAMPLE_THEMES[key] ?? SAMPLE_THEMES["sample://technical"];
   const safeTitle = title.replace(/[<>&"]/g, "");
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -30,10 +31,10 @@ function renderSampleCertSvg(key: string, title: string, category: string, point
   <text x="400" y="106" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="4" fill="${t.bg2}">${t.label}</text>
   <text x="400" y="155" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#77717A">BMS College of Engineering, Bengaluru</text>
   <text x="400" y="232" text-anchor="middle" font-family="sans-serif" font-size="28" font-weight="800" fill="#29252A">${safeTitle}</text>
-  <text x="400" y="274" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#57534E">Awarded +${points} AICTE Activity Points • ${category}</text>
+  <text x="400" y="274" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#57534E">${status === "verified" ? "Awarded" : "Requested"} +${points} AICTE Activity Points • ${category}</text>
   <line x1="200" y1="336" x2="600" y2="336" stroke="#EAE0D7" stroke-width="2"/>
   <text x="240" y="388" text-anchor="middle" font-family="monospace" font-size="14" fill="#77717A">DATE: ${dateStr}</text>
-  <text x="560" y="388" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#29976B">VERIFIED SEAL • CAMPUSLY</text>
+  <text x="560" y="388" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#29976B">SAMPLE • ${status.toUpperCase()}</text>
 </svg>`;
 }
 
@@ -47,6 +48,7 @@ const dto = (a: {
   status: string;
   proofUrl: string | null;
   proofMime: string | null;
+  submittedAt: Date | null;
   rejectionReason: string | null;
 }) => ({
   id: a.id,
@@ -57,15 +59,33 @@ const dto = (a: {
   points: a.points,
   status: a.status,
   hasProof: Boolean(a.proofUrl),
+  submittedAt: a.submittedAt?.toISOString() ?? null,
+  certificateId: a.proofUrl?.startsWith("issued:") ? a.id : null,
   proofMime: a.proofMime,
   fileUrl: a.proofUrl ? `/api/activities/${a.id}/proof?raw=1` : null,
   rejectionReason: a.rejectionReason,
 });
 
+/** Return metadata only. The individual proof endpoint enforces access again. */
+export const studentDocuments: RequestHandler = async (req, res) => {
+  const student = await prisma.user.findFirst({
+    where: { id: req.params.userId as string, role: { in: ["STUDENT", "COORDINATOR"] } },
+    select: {
+      activities: {
+        where: { proofUrl: { not: null } },
+        orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { date: "desc" }, { id: "asc" }],
+      },
+    },
+  });
+  if (!student) throw new HttpError(404, "Student not found");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({ documents: student.activities.map(dto) });
+};
+
 /** Everything the Portfolio page shows */
 export const portfolio: RequestHandler = async (req, res) => {
   const [user, rows] = await Promise.all([
-    prisma.user.findUnique({ where: { id: req.user!.id }, select: { targetPoints: true } }),
+    prisma.user.findUnique({ where: { id: req.user!.id }, select: { targetPoints: true, semester: true } }),
     prisma.activity.findMany({
       where: { userId: req.user!.id },
       orderBy: { date: "desc" },
@@ -93,11 +113,11 @@ export const portfolio: RequestHandler = async (req, res) => {
     certificatesCount: certificates.length,
     certificates,
     domainHealth: Object.keys(byCategory).length >= 2 ? "healthy" : "needs_balance",
-    semesterPace: "~15 pts / semester pace",
+    semesterPace: user?.semester ? `${(totalPoints / user.semester).toFixed(1)} verified pts / semester` : "Add your semester to see your pace",
   });
 };
 
-/** Student self-submits an off-platform activity with optional proof file (PDF/image <= 5 MB) */
+/** Student self-submits an off-platform activity with optional proof file (PDF/JPG/PNG <= 2 MB) */
 export const submit: RequestHandler = async (req, res) => {
   const rawBody = {
     title: req.body?.title || req.body?.eventName,
@@ -151,8 +171,20 @@ export const getProof: RequestHandler = async (req, res) => {
     throw new HttpError(403, "Only the owner or a proctor can view this proof");
   }
 
+  res.setHeader("Cache-Control", "private, no-store");
+  if (act.proofUrl === "issued:" + act.id) {
+    if (req.query.raw !== "1") {
+      return res.json({ url: `/api/activities/${act.id}/proof?raw=1`, mime: "application/pdf", isApiStream: true });
+    }
+    const file = await prisma.issuedCertificate.findUnique({ where: { activityId: act.id } });
+    if (!file) throw new HttpError(404, "Certificate unavailable");
+    res.type("application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="Campusly-${act.id}.pdf"`);
+    return res.send(Buffer.from(file.pdf));
+  }
+
   if (act.proofUrl.startsWith("sample://")) {
-    const svg = renderSampleCertSvg(act.proofUrl, act.title, act.category, act.points, toDateOnly(act.date));
+    const svg = renderSampleCertSvg(act.proofUrl, act.title, act.category, act.points, toDateOnly(act.date), act.status);
     if (req.query.raw === "1") {
       res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
       res.setHeader("Content-Disposition", `inline; filename="${act.id}.svg"`);
@@ -195,6 +227,7 @@ export const remove: RequestHandler = async (req, res) => {
     throw new HttpError(400, "Cannot delete a verified activity");
   }
   await prisma.activity.delete({ where: { id: exists.id } });
+  await removeStoredFile(exists.proofUrl, "certificates");
   res.status(204).end();
 };
 

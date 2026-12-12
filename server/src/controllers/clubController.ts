@@ -31,7 +31,7 @@ export const list: RequestHandler = async (req, res) => {
     orderBy: { name: "asc" },
     include: {
       _count: {
-        select: { events: { where: { status: "APPROVED" } } },
+        select: { events: { where: { status: "APPROVED", completed: false, endTime: { gt: new Date() } } } },
       },
     },
   });
@@ -64,9 +64,9 @@ export const get: RequestHandler = async (req, res) => {
   const club = await prisma.club.findUnique({
     where: { id: req.params.id as string },
     include: {
-      _count: { select: { events: { where: { status: "APPROVED" } } } },
+      _count: { select: { events: { where: { status: "APPROVED", completed: false, endTime: { gt: new Date() } } } } },
       events: {
-        where: { status: "APPROVED" },
+        where: { status: "APPROVED", completed: false, endTime: { gt: new Date() } },
         orderBy: { startTime: "asc" },
         include: { club: true, _count: { select: { registrations: true } } },
       },
@@ -95,10 +95,9 @@ export const create: RequestHandler = async (req, res) => {
       const c = await tx.club.create({
         data: {
           ...clubData,
-          recruitmentStatus: clubData.isRecruiting ? "open" : "closed",
         },
         include: {
-          _count: { select: { events: { where: { status: "APPROVED" } } } },
+          _count: { select: { events: { where: { status: "APPROVED", completed: false, endTime: { gt: new Date() } } } } },
         },
       });
 
@@ -134,8 +133,8 @@ export const create: RequestHandler = async (req, res) => {
     });
 
     res.status(201).json({ club: created });
-  } catch (e: any) {
-    if (e?.code === "P2002") throw new HttpError(409, "A club with that name or code already exists");
+  } catch (e) {
+    if (e instanceof Error && "code" in e && e.code === "P2002") throw new HttpError(409, "A club with that name or code already exists");
     throw e;
   }
 };
@@ -162,12 +161,9 @@ export const update: RequestHandler = async (req, res) => {
         where: { id: exists.id },
         data: {
           ...clubData,
-          ...(clubData.isRecruiting !== undefined
-            ? { recruitmentStatus: clubData.isRecruiting ? "open" : "closed" }
-            : {}),
         },
         include: {
-          _count: { select: { events: { where: { status: "APPROVED" } } } },
+          _count: { select: { events: { where: { status: "APPROVED", completed: false, endTime: { gt: new Date() } } } } },
         },
       });
 
@@ -203,8 +199,8 @@ export const update: RequestHandler = async (req, res) => {
     });
 
     res.json({ club: updated });
-  } catch (e: any) {
-    if (e?.code === "P2002") throw new HttpError(409, "A club with that name or code already exists");
+  } catch (e) {
+    if (e instanceof Error && "code" in e && e.code === "P2002") throw new HttpError(409, "A club with that name or code already exists");
     throw e;
   }
 };
@@ -230,10 +226,9 @@ export const setRecruitment: RequestHandler = async (req, res) => {
     where: { id: club.id },
     data: {
       isRecruiting,
-      recruitmentStatus: isRecruiting ? "open" : "closed",
     },
     include: {
-      _count: { select: { events: { where: { status: "APPROVED" } } } },
+      _count: { select: { events: { where: { status: "APPROVED", completed: false, endTime: { gt: new Date() } } } } },
     },
   });
 

@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import type {
+  ActivityItem,
   AuditLogEntry,
   AuthUser,
   CalendarData,
@@ -27,6 +28,7 @@ const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
 
 export const api = axios.create({
   baseURL: API_BASE,
+  timeout: 15000,
 });
 
 export function resolveAssetUrl(url?: string | null): string | null {
@@ -61,7 +63,7 @@ api.interceptors.response.use(
 
 export function getErrorMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    if (!err.response) return 'Cannot reach the server. Is the backend running?';
+    if (!err.response) return 'Connection interrupted. Check your network and try again.';
     const data = err.response.data as {
       message?: string;
       errors?: { field: string; message: string }[];
@@ -156,7 +158,7 @@ export interface EventWriteInput {
 
 export const fetchEventsPaginated = async (
   filters?: EventFilters
-): Promise<{ events: CampusEvent[]; total: number; page: number; totalPages: number }> => {
+): Promise<{ events: CampusEvent[]; total: number; savedCount: number; page: number; totalPages: number }> => {
   const params: Record<string, string> = {};
   if (filters?.category && filters.category !== 'all') params.category = filters.category;
   if (filters?.q?.trim()) params.q = filters.q.trim();
@@ -202,8 +204,8 @@ export const fetchEventRegistrationsApi = async (
   (await api.get(`/events/${id}/registrations`)).data.registrations;
 
 export const completeEventApi = async (
-  id: string
-): Promise<{ awarded: number; points: number }> => (await api.post(`/events/${id}/complete`)).data;
+  id: string, attendeeIds: string[]
+): Promise<{ awarded: number; points: number }> => (await api.post(`/events/${id}/complete`, { attendeeIds }, { timeout: 120000 })).data;
 
 export const registerForEvent = (
   id: string,
@@ -234,8 +236,8 @@ export const fetchClubsFiltered = async (filters?: {
 export const fetchClubs = async (): Promise<Club[]> => (await fetchClubsFiltered()).clubs;
 
 export const fetchClubDetail = async (
-  id: string
-): Promise<{ club: Club; events: CampusEvent[] }> => (await api.get(`/clubs/${id}`)).data;
+  id: string, signal?: AbortSignal
+): Promise<{ club: Club; events: CampusEvent[] }> => (await api.get(`/clubs/${id}`, { signal })).data;
 
 export const toggleClubRecruitmentApi = async (
   id: string,
@@ -300,17 +302,25 @@ export const submitActivityApi = async (body: {
 };
 
 export const fetchActivityProofPreview = async (
-  id: string
+  id: string, asBlob = false
 ): Promise<{ url: string; mime: string | null; revoke?: () => void }> => {
   const res = await api.get<{ url: string; mime: string | null; isApiStream?: boolean }>(
     `/activities/${id}/proof`
   );
-  if (res.data.isApiStream) {
-    const blobRes = await api.get(`/activities/${id}/proof?raw=1`, { responseType: 'blob' });
-    const blobUrl = URL.createObjectURL(blobRes.data);
+  if (res.data.isApiStream || asBlob) {
+    let blob: Blob;
+    if (res.data.isApiStream) {
+      blob = (await api.get<Blob>(`/activities/${id}/proof?raw=1`, { responseType: 'blob' })).data;
+    } else {
+      // Signed storage links must never receive the Campusly bearer token.
+      const response = await fetch(res.data.url, { credentials: 'omit' });
+      if (!response.ok) throw new Error('Document unavailable');
+      blob = await response.blob();
+    }
+    const blobUrl = URL.createObjectURL(blob);
     return {
       url: blobUrl,
-      mime: res.data.mime ?? blobRes.data.type ?? null,
+      mime: res.data.mime ?? blob.type ?? null,
       revoke: () => URL.revokeObjectURL(blobUrl),
     };
   }
@@ -436,6 +446,9 @@ export const decideProctorStallApi = async (
   body: { decision: 'APPROVED' | 'REJECTED'; reason?: string }
 ) => (await api.patch(`/proctor/stalls/${id}/decision`, body)).data.stall;
 
+export const fetchStudentDocuments = async (id: string, signal: AbortSignal): Promise<ActivityItem[]> =>
+  (await api.get(`/proctor/students/${id}/documents`, { signal })).data.documents;
+
 export const fetchProctorStudents = async (
   q?: string,
   branch?: string
@@ -497,9 +510,11 @@ export const deleteReminderApi = async (id: string): Promise<void> => {
 };
 
 /* ---- Squads ---- */
-export const fetchSquads = async (category?: string): Promise<SquadListing[]> =>
-  (await api.get('/squads', { params: category && category !== 'all' ? { category } : {} })).data
-    .squads;
+export const fetchSquads = async (category: string, page: number): Promise<{
+  squads: SquadListing[]; totalPages: number;
+}> => (await api.get('/squads', { params: { category, page } })).data;
+
+export const closeSquadApi = (id: string) => api.patch(`/squads/${id}/close`);
 
 export const createSquadApi = async (body: {
   eventName: string;

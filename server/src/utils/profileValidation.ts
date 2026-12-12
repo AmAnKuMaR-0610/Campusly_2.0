@@ -20,14 +20,14 @@ export function validateUsnFormat(usn: string): { ok: true; code: string } | { o
   if (!match) {
     return {
       ok: false,
-      message: "Invalid USN format. Expected e.g. 1BM22CS123 (^1BM\\d{2}[A-Z]{2,3}\\d{3}$)",
+      message: "Enter a valid USN such as 1BM22CS123.",
     };
   }
   const code = match[1];
   if (!USN_CODE_TO_BRANCH[code]) {
     return {
       ok: false,
-      message: `Unrecognized USN branch code "${code}". Allowed codes: CS, IS, EC, AI, ME, EE, CV`,
+      message: `Unrecognized USN branch code "${code}". Allowed codes: CS, IS, EC, AI, AIM, ME, EE, CV`,
     };
   }
   return { ok: true, code };

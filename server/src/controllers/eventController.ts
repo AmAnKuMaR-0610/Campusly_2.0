@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { RequestHandler } from "express";
 import * as svc from "../services/eventService";
 import { uploadPublicImage } from "../services/storageService";
@@ -57,4 +58,5 @@ export const registrations: RequestHandler = async (req, res) =>
   res.json({ registrations: await svc.listRegistrations(req.params.id as string, req.user!) });
 
 export const complete: RequestHandler = async (req, res) =>
-  res.json(await svc.completeEvent(req.params.id as string, req.user!));
+  res.json(await svc.completeEvent(req.params.id as string, req.user!,
+    z.object({ attendeeIds: z.array(z.string().min(1)).min(1) }).parse(req.body).attendeeIds));

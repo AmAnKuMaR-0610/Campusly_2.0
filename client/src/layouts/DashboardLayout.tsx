@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import Dialog from '../components/Dialog';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Compass,
@@ -28,15 +29,8 @@ import { useDashboard } from '../context/DashboardContext';
 import { unifiedSearchApi, updateProfileApi } from '../services/api';
 import type { UnifiedSearchResult } from '../types';
 
-function BrandSparkleIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"
-        fill="var(--accent)"
-      />
-    </svg>
-  );
+function CampuslyMark() {
+  return <img src="/favicon.svg" className="w-7 h-7 rounded-md bg-[#fff8ee]" alt="" />;
 }
 
 export default function DashboardLayout() {
@@ -54,6 +48,7 @@ export default function DashboardLayout() {
   // Unified Cmd+K search modal
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState('');
+  const [cmdError, setCmdError] = useState(false);
   const [cmdLoading, setCmdLoading] = useState(false);
   const [cmdResults, setCmdResults] = useState<UnifiedSearchResult>({
     events: [],
@@ -68,7 +63,7 @@ export default function DashboardLayout() {
   const isProctor = user?.role === 'PROCTOR';
   const isCoordinator = user?.role === 'COORDINATOR';
 
-  const points = user?.points ?? 0;
+  const points = user?.verifiedPoints ?? 0;
   const required = user?.requiredPoints ?? 100;
   const pct = Math.min(100, Math.round((points / required) * 100));
   const initials =
@@ -83,6 +78,7 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(true);
@@ -112,7 +108,7 @@ export default function DashboardLayout() {
         .then((res) => {
           if (active) setCmdResults(res);
         })
-        .catch(() => {})
+        .catch(() => { if (active) setCmdError(true); })
         .finally(() => {
           if (active) setCmdLoading(false);
         });
@@ -148,7 +144,7 @@ export default function DashboardLayout() {
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center justify-between px-3 py-2.5 rounded-[12px] text-[13px] transition-all ${
       isActive
-        ? 'bg-[var(--accent-light)] text-[var(--accent)] dark:bg-[var(--accent)] dark:text-white font-semibold shadow-sm'
+        ? 'bg-[var(--accent-light)] text-[var(--accent)] dark:bg-[var(--action)] dark:text-white font-semibold shadow-sm'
         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] font-medium'
     }`;
 
@@ -170,22 +166,9 @@ export default function DashboardLayout() {
         </NavLink>
 
         <NavLink to="/dashboard/stalls" className={navLinkClass} onClick={closeMobile}>
-          {({ isActive }) => (
-            <>
-              <span className="flex items-center gap-2.5">
-                <Store size={16} /> Fest Stalls
-              </span>
-              <span
-                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                  isActive && isDarkMode
-                    ? 'bg-white/20 text-white'
-                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                }`}
-              >
-                Live
-              </span>
-            </>
-          )}
+          <span className="flex items-center gap-2.5">
+            <Store size={16} /> Fest Stalls
+          </span>
         </NavLink>
 
         {!isProctor && (
@@ -197,7 +180,7 @@ export default function DashboardLayout() {
                     <Calendar size={16} /> My Calendar
                   </span>
                   <span
-                    className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full ${
+                    className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full ${
                       isActive && isDarkMode
                         ? 'bg-white/20 text-white'
                         : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]'
@@ -229,7 +212,7 @@ export default function DashboardLayout() {
                   </span>
                   {unreadReminders > 0 && (
                     <span
-                      className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full ${
+                      className={`text-xs font-mono font-semibold px-1.5 py-0.5 rounded-full ${
                         isActive && isDarkMode
                           ? 'bg-white/20 text-white'
                           : 'bg-[var(--accent-light)] text-[var(--accent)]'
@@ -246,7 +229,7 @@ export default function DashboardLayout() {
 
         {(isCoordinator || isProctor) && (
           <div className="pt-4 mt-3 space-y-1">
-            <span className="px-3 text-[10px] font-mono font-semibold tracking-wider text-[var(--text-secondary)] uppercase block mb-1">
+            <span className="px-3 text-xs font-mono font-semibold tracking-wider text-[var(--text-secondary)] uppercase block mb-1">
               Event Studio
             </span>
             <NavLink to="/dashboard/coordinator" className={navLinkClass} onClick={closeMobile}>
@@ -254,7 +237,7 @@ export default function DashboardLayout() {
                 <Megaphone size={16} /> Coordinator Studio
               </span>
               {user?.coordinatorClub && (
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]">
+                <span className="text-xs font-mono font-semibold px-1.5 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]">
                   {user.coordinatorClub.code}
                 </span>
               )}
@@ -264,7 +247,7 @@ export default function DashboardLayout() {
 
         {isProctor && (
           <div className="pt-4 mt-3 space-y-1">
-            <span className="px-3 text-[10px] font-mono font-semibold tracking-wider text-[var(--accent)] uppercase block mb-1">
+            <span className="px-3 text-xs font-mono font-semibold tracking-wider text-[var(--accent)] uppercase block mb-1">
               Proctor Desk
             </span>
             <NavLink to="/dashboard/proctor" end className={navLinkClass} onClick={closeMobile}>
@@ -272,7 +255,7 @@ export default function DashboardLayout() {
                 <ShieldCheck size={16} /> Approvals
               </span>
               {pendingApprovalsCount > 0 && (
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                <span className="text-xs font-mono font-semibold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-900 dark:text-amber-300">
                   {pendingApprovalsCount}
                 </span>
               )}
@@ -315,10 +298,10 @@ export default function DashboardLayout() {
       <div className="space-y-3 pt-4">
         {isProctor ? (
           <div className="bg-[var(--surface-secondary)] border border-[var(--border)] rounded-[14px] p-3.5 space-y-1">
-            <span className="text-[11px] font-semibold text-[var(--accent)] flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-[var(--accent)] flex items-center gap-1.5">
               <ShieldCheck size={13} /> Faculty Proctor
             </span>
-            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Event approvals, proof verification &amp; club governance.
             </p>
           </div>
@@ -333,8 +316,8 @@ export default function DashboardLayout() {
                 <Sparkles size={13} />
               </div>
               <div className="min-w-0">
-                <span className="block text-[11px] text-[var(--text-secondary)] font-medium leading-tight">
-                  Activity Points
+                <span className="block text-xs text-[var(--text-secondary)] font-medium leading-tight">
+                  Verified Points
                 </span>
                 <span className="block text-sm font-mono font-bold text-[var(--text-primary)] leading-tight mt-0.5">
                   {points} <span className="text-[var(--text-secondary)] font-normal">/ {required}</span>
@@ -349,7 +332,7 @@ export default function DashboardLayout() {
               />
             </div>
 
-            <span className="block text-[11px] text-[var(--text-secondary)] font-medium">
+            <span className="block text-xs text-[var(--text-secondary)] font-medium">
               {Math.max(0, required - points)} to go
             </span>
           </Link>
@@ -368,7 +351,7 @@ export default function DashboardLayout() {
               <span className="block text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate">
                 {user?.name}
               </span>
-              <span className="block text-[11px] text-[var(--text-secondary)] truncate">
+              <span className="block text-xs text-[var(--text-secondary)] truncate">
                 {user?.email}
               </span>
             </div>
@@ -394,7 +377,7 @@ export default function DashboardLayout() {
             to="/dashboard"
             className="flex items-center gap-2.5 px-3 pb-6 mb-1 group"
           >
-            <BrandSparkleIcon />
+            <CampuslyMark />
             <span className="font-display text-lg font-bold tracking-tight text-[var(--text-primary)]">
               Campusly
             </span>
@@ -406,9 +389,9 @@ export default function DashboardLayout() {
 
       {/* Mobile Navigation Drawer */}
       {isMobileMenuOpen && (
-        <div
+        <Dialog label="Navigation menu"
           className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs md:hidden flex"
-          onClick={closeMobile}
+          onDismiss={closeMobile}
         >
           <aside
             className="w-72 max-w-[85vw] h-full border-r border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col justify-between overflow-y-auto"
@@ -416,9 +399,9 @@ export default function DashboardLayout() {
           >
             <div className="flex items-center justify-between pb-4 mb-3 border-b border-[var(--border)]">
               <span className="flex items-center gap-2 font-display font-bold text-base">
-                <BrandSparkleIcon /> Campusly
+                <CampuslyMark /> Campusly
               </span>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={closeMobile}
                 className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--text-secondary)]"
@@ -428,7 +411,7 @@ export default function DashboardLayout() {
             </div>
             <div className="flex-1 flex flex-col justify-between">{renderNavAndDock()}</div>
           </aside>
-        </div>
+        </Dialog>
       )}
 
       {/* Main Content Shell */}
@@ -454,8 +437,8 @@ export default function DashboardLayout() {
                 <Search size={14} className="shrink-0" />
                 <span className="truncate">Search events, clubs, stalls...</span>
               </span>
-              <kbd className="hidden sm:inline-block ml-2 px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)] rounded-md shrink-0">
-                ⌘K
+              <kbd className="hidden sm:inline-block ml-2 px-1.5 py-0.5 text-xs font-mono font-semibold bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)] rounded-md shrink-0">
+                {navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K'}
               </kbd>
             </button>
           </div>
@@ -477,7 +460,7 @@ export default function DashboardLayout() {
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen((p) => !p)}
-                aria-label="Account menu"
+                aria-label={`${initials} account menu`}
                 className="w-9 h-9 rounded-full bg-[var(--accent-light)] text-[var(--accent)] border border-[var(--border)] font-semibold text-xs flex items-center justify-center hover:opacity-90 transition-opacity shadow-[var(--shadow-card)]"
               >
                 {initials}
@@ -489,7 +472,7 @@ export default function DashboardLayout() {
                     <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                       {user?.name}
                     </p>
-                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                    <p className="text-xs text-[var(--text-secondary)] truncate">
                       {user?.role} • {user?.branch || 'BMSCE'}
                     </p>
                   </div>
@@ -506,7 +489,7 @@ export default function DashboardLayout() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-[10px] text-xs font-medium text-rose-800 dark:text-rose-400 hover:bg-rose-500/10"
                   >
                     <LogOut size={13} /> Sign Out
                   </button>
@@ -517,15 +500,17 @@ export default function DashboardLayout() {
         </header>
 
         <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1360px] w-full mx-auto min-w-0">
-          <Outlet />
+          <Suspense fallback={<p role="status" className="py-8 text-center">Loading page…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
       {/* Unified Cmd+K Search Modal */}
       {isSearchOpen && (
-        <div
+        <Dialog label="Campus search"
           className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 px-4"
-          onClick={() => setIsSearchOpen(false)}
+          onDismiss={() => setIsSearchOpen(false)}
         >
           <div
             className="w-full max-w-xl rounded-[18px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl overflow-hidden"
@@ -540,7 +525,9 @@ export default function DashboardLayout() {
                 onChange={(e) => {
                   const val = e.target.value;
                   setCmdQuery(val);
-                  setSearchQuery(val);
+                  setCmdError(false);
+                  setCmdLoading(Boolean(val.trim()));
+                  setCmdResults({ events: [], clubs: [], stalls: [] });
                   if (!val.trim()) {
                     setCmdResults({ events: [], clubs: [], stalls: [] });
                     setCmdLoading(false);
@@ -557,7 +544,7 @@ export default function DashboardLayout() {
                     setSearchQuery('');
                     setCmdResults({ events: [], clubs: [], stalls: [] });
                   }}
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   Clear
                 </button>
@@ -581,6 +568,8 @@ export default function DashboardLayout() {
                 <div className="py-8 text-center text-xs text-[var(--text-secondary)]">
                   Searching campus directory...
                 </div>
+              ) : cmdError ? (
+                <p className="p-5 text-sm" role="alert">Search unavailable. Try again in a moment.</p>
               ) : !hasCmdResults ? (
                 <div className="py-8 text-center text-xs text-[var(--text-secondary)]">
                   No matches found for &ldquo;{cmdQuery}&rdquo;.
@@ -589,7 +578,7 @@ export default function DashboardLayout() {
                 <>
                   {cmdResults.events.length > 0 && (
                     <div>
-                      <span className="px-2 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span className="px-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                         Events
                       </span>
                       <div className="mt-1 space-y-1">
@@ -598,9 +587,9 @@ export default function DashboardLayout() {
                             key={e.id}
                             type="button"
                             onClick={() => {
-                              setSearchQuery(e.title);
+                              setSearchQuery('');
                               setIsSearchOpen(false);
-                              navigate('/dashboard');
+                              navigate('/dashboard', { state: { openId: e.id } });
                             }}
                             className="w-full flex items-center justify-between px-3 py-2.5 rounded-[12px] hover:bg-[var(--surface-secondary)] text-left transition-colors"
                           >
@@ -608,11 +597,11 @@ export default function DashboardLayout() {
                               <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                                 {e.title}
                               </p>
-                              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
                                 {e.club} • {e.venue}
                               </p>
                             </div>
-                            <span className="text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 shrink-0 ml-2">
+                            <span className="text-xs font-mono font-semibold text-emerald-800 dark:text-emerald-300 shrink-0 ml-2">
                               +{e.points} Pts
                             </span>
                           </button>
@@ -623,7 +612,7 @@ export default function DashboardLayout() {
 
                   {cmdResults.clubs.length > 0 && (
                     <div>
-                      <span className="px-2 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span className="px-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                         Clubs
                       </span>
                       <div className="mt-1 space-y-1">
@@ -633,18 +622,18 @@ export default function DashboardLayout() {
                             type="button"
                             onClick={() => {
                               setIsSearchOpen(false);
-                              navigate('/dashboard/clubs');
+                              navigate('/dashboard/clubs', { state: { openId: c.id } });
                             }}
                             className="w-full flex items-center justify-between px-3 py-2.5 rounded-[12px] hover:bg-[var(--surface-secondary)] text-left transition-colors"
                           >
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                                 {c.name}{' '}
-                                <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                                <span className="font-mono text-xs text-[var(--text-secondary)]">
                                   ({c.code})
                                 </span>
                               </p>
-                              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
                                 {c.department} • {c.category}
                               </p>
                             </div>
@@ -657,7 +646,7 @@ export default function DashboardLayout() {
 
                   {cmdResults.stalls.length > 0 && (
                     <div>
-                      <span className="px-2 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span className="px-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                         Fest Stalls
                       </span>
                       <div className="mt-1 space-y-1">
@@ -667,7 +656,7 @@ export default function DashboardLayout() {
                             type="button"
                             onClick={() => {
                               setIsSearchOpen(false);
-                              navigate('/dashboard/stalls');
+                              navigate('/dashboard/stalls', { state: { openId: s.id } });
                             }}
                             className="w-full flex items-center justify-between px-3 py-2.5 rounded-[12px] hover:bg-[var(--surface-secondary)] text-left transition-colors"
                           >
@@ -675,11 +664,11 @@ export default function DashboardLayout() {
                               <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                                 {s.name}
                               </p>
-                              <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
                                 STALL #{s.stallNumber} • {s.zone}
                               </p>
                             </div>
-                            <span className="text-[11px] font-mono text-[var(--accent)] shrink-0">
+                            <span className="text-xs font-mono text-[var(--accent)] shrink-0">
                               {s.priceRange}
                             </span>
                           </button>
@@ -691,7 +680,7 @@ export default function DashboardLayout() {
               )}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       <AccountSettingsModal isOpen={isAccountOpen} onClose={() => setIsAccountOpen(false)} />

@@ -10,10 +10,10 @@ const fields = (d: Date) => {
   return { y: g("year"), m: g("month"), d: g("day"), h: g("hour"), min: g("minute"), s: g("second") };
 };
 
-/** "2026-10-24T09:00:00" (IST wall-clock, no offset): same format the frontend mock data used */
+/** "2026-10-24T09:00:00" (IST wall-clock) with explicit offset */
 export const toLocalIso = (d: Date) => {
   const p = fields(d);
-  return `${p.y}-${p.m}-${p.d}T${p.h}:${p.min}:${p.s}`;
+  return `${p.y}-${p.m}-${p.d}T${p.h}:${p.min}:${p.s}+05:30`;
 };
 export const toDateOnly = (d: Date) => toLocalIso(d).slice(0, 10);
 

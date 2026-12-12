@@ -117,7 +117,7 @@ export default function CoordinatorPage() {
   const statusBadge = (status: EventStatus) => {
     switch (status) {
       case 'APPROVED':
-        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40';
+        return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40';
       case 'PENDING':
         return 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40';
       case 'REJECTED':
@@ -134,7 +134,7 @@ export default function CoordinatorPage() {
     <div className="space-y-6">
       {/* Club-Themed Header */}
       <div
-        className={`relative overflow-hidden rounded-[6px] border-[1.5px] border-ink shadow-[4px_4px_0px_#2b2622] p-6 text-white bg-gradient-to-br ${clubTheme.gradientClass}`}
+        className={`relative overflow-hidden rounded-[6px] border-[1.5px] border-ink shadow-[4px_4px_0px_#2b2622] p-6 text-white bg-slate-900 bg-gradient-to-br bg-blend-multiply ${clubTheme.gradientClass}`}
       >
         <div className="absolute inset-0 pointer-events-none" style={clubTheme.patternStyle} />
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -150,7 +150,7 @@ export default function CoordinatorPage() {
                 Manage Club Events
               </h1>
               {user?.coordinatorClub && (
-                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-[4px] bg-white text-ink border border-ink">
+                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-[4px] bg-white text-ink border border-ink">
                   {user.coordinatorClub.name} ({user.coordinatorClub.code})
                 </span>
               )}
@@ -167,7 +167,7 @@ export default function CoordinatorPage() {
               setEditingEvent(null);
               setIsFormOpen(true);
             }}
-            className="px-4 py-2.5 bg-[#c2553a] hover:bg-[#a83f26] text-white font-mono text-xs font-bold rounded-[6px] border-[1.5px] border-white/40 shadow-[2px_2px_0px_#000] flex items-center gap-1.5 self-start sm:self-auto disabled:opacity-50"
+            className="px-4 py-2.5 bg-[var(--action)] hover:bg-[#a83f26] text-white font-mono text-xs font-bold rounded-[6px] border-[1.5px] border-white/40 shadow-[2px_2px_0px_#000] flex items-center gap-1.5 self-start sm:self-auto disabled:opacity-50"
           >
             <Plus size={14} /> Create Event
           </button>
@@ -209,7 +209,7 @@ export default function CoordinatorPage() {
       )}
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-600 dark:text-rose-300 font-bold flex justify-between">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-[14px] text-xs font-mono text-rose-800 dark:text-rose-300 font-bold flex justify-between">
           <span>Could not load your club events: {error}</span>
           <button onClick={loadData} className="underline">
             Retry
@@ -240,9 +240,9 @@ export default function CoordinatorPage() {
                   />
                 ) : (
                   <div
-                    className={`w-20 h-20 rounded-xl border border-[var(--border)] bg-gradient-to-br ${evt.posterBg} text-white font-mono text-center flex flex-col items-center justify-center shrink-0`}
+                    className={`w-20 h-20 rounded-xl border border-[var(--border)] bg-slate-900 bg-gradient-to-br bg-blend-multiply ${evt.posterBg} text-white font-mono text-center flex flex-col items-center justify-center shrink-0`}
                   >
-                    <span className="text-[10px] font-bold">{evt.displayDate.month}</span>
+                    <span className="text-xs font-bold">{evt.displayDate.month}</span>
                     <span className="text-lg font-black">{evt.displayDate.day}</span>
                   </div>
                 )}
@@ -250,17 +250,17 @@ export default function CoordinatorPage() {
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${statusBadge(
+                      className={`text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded-full border ${statusBadge(
                         evt.status
                       )}`}
                     >
                       {evt.status}
                     </span>
-                    <span className="text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]">
+                    <span className="text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)] border border-[var(--border)]">
                       {evt.category}
                     </span>
                     {evt.completed && (
-                      <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white flex items-center gap-1">
+                      <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-800 text-white flex items-center gap-1">
                         <CheckCircle2 size={10} /> Points Awarded
                       </span>
                     )}
@@ -280,7 +280,7 @@ export default function CoordinatorPage() {
                     <span className="flex items-center gap-1">
                       <MapPin size={12} /> {evt.venue}
                     </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300">
                       Proposed: {evt.proposedPoints ?? evt.points} pts
                       {evt.approvedPoints != null && evt.approvedPoints !== evt.proposedPoints
                         ? ` → Approved: ${evt.approvedPoints} pts`
@@ -289,7 +289,7 @@ export default function CoordinatorPage() {
                   </div>
 
                   {evt.status === 'REJECTED' && evt.rejectionReason && (
-                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-[11px] font-mono text-rose-700 dark:text-rose-300">
+                    <div className="p-2.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-mono text-rose-700 dark:text-rose-300">
                       <strong>Proctor feedback:</strong> {evt.rejectionReason}
                     </div>
                   )}
@@ -330,10 +330,10 @@ export default function CoordinatorPage() {
                   <Pencil size={12} /> Edit
                 </button>
 
-                <button
+                <button aria-label="Delete event"
                   type="button"
                   onClick={() => setDeleteTarget(evt)}
-                  className="px-2.5 py-1.5 bg-rose-500/10 border border-rose-500/40 text-rose-600 dark:text-rose-400 rounded-full font-mono text-xs font-bold flex items-center gap-1 hover:bg-rose-500/20"
+                  className="px-2.5 py-1.5 bg-rose-500/10 border border-rose-500/40 text-rose-800 dark:text-rose-400 rounded-full font-mono text-xs font-bold flex items-center gap-1 hover:bg-rose-500/20"
                 >
                   <Trash2 size={12} />
                 </button>

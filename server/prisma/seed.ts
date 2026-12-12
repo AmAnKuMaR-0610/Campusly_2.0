@@ -12,7 +12,21 @@ const ALIAS: Record<string, string> = {
   "ROTARACT CLUB OF BMSCE": "Rotaract Club BMSCE",
 };
 
+// Only an explicitly selected local demonstration database may be reset.
 async function main() {
+  const url = new URL(process.env.DATABASE_URL!);
+  if (process.env.CAMPUSLY_RESET_DEMO !== "yes" || process.env.NODE_ENV === "production" ||
+      !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+      !["/campusly_demo", "/campusly_test"].includes(url.pathname) || url.search) {
+    throw new Error("Seed refused. Use a dedicated local campusly_demo or campusly_test database and set CAMPUSLY_RESET_DEMO=yes.");
+  }
+  const anchor = new Date(process.env.CAMPUSLY_DEMO_NOW ?? Date.now());
+  if (!Number.isFinite(anchor.getTime())) throw new Error("Invalid demo date.");
+  const day = (offset: number) => new Date(anchor.getTime() + 19800000 + offset * 86400000).toISOString().slice(0, 10);
+  const year = Number(day(0).slice(0, 4));
+  const festDateRange = [day(1), day(5)].map((d) => ist(d + "T12:00:00").toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", timeZone: "Asia/Kolkata",
+  })).join(" – ");
   // Wipe children first so seed is idempotent
   await prisma.auditLog.deleteMany();
   await prisma.stall.deleteMany();
@@ -49,7 +63,7 @@ async function main() {
       usn: "1BM22CS142",
       branch: "CSE",
       semester: 5,
-      gradYear: 2026,
+      gradYear: year + 1,
       password: studentPwd,
       role: "STUDENT",
     },
@@ -61,7 +75,7 @@ async function main() {
       usn: "1BM22IS024",
       branch: "ISE",
       semester: 5,
-      gradYear: 2026,
+      gradYear: year + 1,
       password: studentPwd,
       role: "STUDENT",
     },
@@ -73,7 +87,7 @@ async function main() {
       usn: "1BM22CS089",
       branch: "CSE",
       semester: 7,
-      gradYear: 2026,
+      gradYear: year + 1,
       password: studentPwd,
       role: "STUDENT",
     },
@@ -85,7 +99,7 @@ async function main() {
       usn: "1BM23EC065",
       branch: "ECE",
       semester: 3,
-      gradYear: 2027,
+      gradYear: year + 2,
       password: studentPwd,
       role: "STUDENT",
     },
@@ -104,7 +118,6 @@ async function main() {
         summary: c.summary,
         about: c.about,
         department: c.department,
-        recruitmentStatus: c.recruitmentStatus,
         isRecruiting: c.recruitmentStatus !== "closed",
         slotsAvailable: c.slotsAvailable ?? null,
         established: c.established ?? null,
@@ -126,9 +139,9 @@ async function main() {
       data: {
         name: c.leadCoordinator.name,
         email: coordEmail,
-        branch: c.department.split(" ")[0].slice(0, 12) || "CSE",
+        branch: c.department.startsWith("Mech") ? "MECH" : "CSE",
         semester: 6,
-        gradYear: 2026,
+        gradYear: year + 1,
         password: coordPwd,
         role: "COORDINATOR",
         coordinatorClubId: row.id,
@@ -154,8 +167,8 @@ async function main() {
         shortDesc: e.shortDesc,
         fullDesc: e.fullDesc,
         venue: e.venue,
-        startTime: ist(e.startTimeIso),
-        endTime: ist(e.endTimeIso),
+        startTime: e.isLiveNow ? new Date(anchor.getTime() - 1800000) : ist(day(e.dayOffset) + e.startTimeIso),
+        endTime: e.isLiveNow ? new Date(anchor.getTime() + 9000000) : ist(day(e.dayOffset + (e.id === "evt-1" ? 1 : 0)) + e.endTimeIso),
         points: e.points,
         proposedPoints: e.points,
         approvedPoints: e.points,
@@ -179,15 +192,38 @@ async function main() {
   const protocolId = clubs.get("protocol")!;
   const aeroId = clubs.get("aero club")!;
 
-  const pendingEvt1 = await prisma.event.create({
+  // Yesterday's roster lets a presenter demonstrate attendance without waiting.
+  await prisma.event.create({
+    data: {
+      title: "IEEE Circuit Design Lab",
+      category: "technical",
+      shortDesc: "Build and test a simple sensor circuit.",
+      fullDesc: "A practical introduction to breadboarding and sensor calibration.",
+      venue: "Embedded Lab 201, PG Block",
+      startTime: ist(day(-1) + "T09:00:00"),
+      endTime: ist(day(-1) + "T11:00:00"),
+      points: 5,
+      proposedPoints: 5,
+      approvedPoints: 5,
+      status: "APPROVED",
+      totalSeats: 20,
+      eligibility: "All students",
+      prerequisites: [],
+      clubId: ieeeId,
+      organizerId: clubCoords.get(ieeeId)!,
+      registrations: { create: [{ userId: rahul.id }, { userId: ananya.id }] },
+    },
+  });
+
+  await prisma.event.create({
     data: {
       title: "Edge AI & TinyML Bootcamp",
       category: "technical",
       shortDesc: "Deploy quantized neural nets onto ESP32-S3 microcontrollers.",
       fullDesc: "Hands-on hardware + ML workshop building voice wake-word models on edge microcontrollers.",
       venue: "Embedded Lab 201, PG Block",
-      startTime: ist("2026-12-16T10:00:00"),
-      endTime: ist("2026-12-16T15:00:00"),
+      startTime: ist(day(4) + "T10:00:00"),
+      endTime: ist(day(4) + "T15:00:00"),
       points: 15,
       proposedPoints: 15,
       status: "PENDING",
@@ -209,8 +245,8 @@ async function main() {
       shortDesc: "Introductory propulsion design session with aerospace alumni.",
       fullDesc: "Design principles for solid-propellant test stands, Mach diamonds, and CFD thermal simulation.",
       venue: "Seminar Hall 2, Mech Block",
-      startTime: ist("2026-12-18T14:00:00"),
-      endTime: ist("2026-12-18T17:00:00"),
+      startTime: ist(day(6) + "T14:00:00"),
+      endTime: ist(day(6) + "T17:00:00"),
       points: 10,
       proposedPoints: 10,
       status: "PENDING",
@@ -232,8 +268,8 @@ async function main() {
       shortDesc: "Multi-week kernel & networking reading group.",
       fullDesc: "Draft event prepared by Protocol coordinators before submitting for proctor review.",
       venue: "CSE Seminar Hall",
-      startTime: ist("2026-12-21T16:00:00"),
-      endTime: ist("2026-12-21T18:30:00"),
+      startTime: ist(day(9) + "T16:00:00"),
+      endTime: ist(day(9) + "T18:30:00"),
       points: 12,
       proposedPoints: 12,
       status: "DRAFT",
@@ -255,8 +291,8 @@ async function main() {
       shortDesc: "Night-time EV kart testing on main ground perimeter.",
       fullDesc: "Driver selection and lap-time benchmarking on improvised track.",
       venue: "Main Sports Ground",
-      startTime: ist("2026-12-19T20:00:00"),
-      endTime: ist("2026-12-19T22:30:00"),
+      startTime: ist(day(7) + "T20:00:00"),
+      endTime: ist(day(7) + "T22:30:00"),
       points: 15,
       proposedPoints: 15,
       status: "REJECTED",
@@ -272,7 +308,7 @@ async function main() {
     },
   });
 
-  // 5. Registrations & Bookmarks (include intentional Oct 24 overlap for Rahul so clash detection works out of the box)
+  // 5. Registrations & Bookmarks (include intentional overlap for Rahul so clash detection works out of the box)
   const hackId = eventIds.get("evt-1")!;
   const utsavId = eventIds.get("evt-2")!;
   await prisma.registration.create({ data: { userId: rahul.id, eventId: hackId, usn: rahul.usn, name: rahul.name } });
@@ -290,7 +326,7 @@ async function main() {
         userId: rahul.id,
         title: a.title,
         category: a.category,
-        date: ist(`${a.date}T00:00:00`),
+        date: ist(day(-7 * (MOCK_ACTIVITIES.indexOf(a) + 1)) + "T00:00:00"),
         points: a.points,
         status: a.status,
         role: a.role,
@@ -305,7 +341,7 @@ async function main() {
       title: "PhaseShift Autonomous Drone Runner-up",
       category: "Technical",
       role: "Finalist",
-      date: ist("2026-11-05T00:00:00"),
+      date: ist(day(-3) + "T00:00:00"),
       points: 15,
       status: "pending",
     },
@@ -314,9 +350,9 @@ async function main() {
   // 7. Reminders & Squads
   await prisma.reminder.createMany({
     data: [
-      { userId: rahul.id, title: "HackBMSCE: 24h Build Sprint starts soon", category: "event", timeNotice: "Starts Nov 28", eventDate: "Nov 28 • 09:00 AM", venue: "BSN Hall, Platinum Block" },
-      { userId: rahul.id, title: "Utsav 2026: Music audition registrations closing", category: "urgent", timeNotice: "Closes soon", eventDate: "Nov 28 • 10:30 AM", venue: "Quadrangle Stage" },
-      { userId: rahul.id, title: "Submit participation certificate for IEEE Extreme Hackathon", category: "portfolio", timeNotice: "Pending verification", eventDate: "AICTE Activity Points (+20 pts)", venue: "Dean Academics Portal", isRead: true },
+      { userId: rahul.id, title: "HackBMSCE: 24h Build Sprint starts soon", category: "event", timeNotice: "Upcoming", eventDate: `${day(1)} • 09:00 AM`, venue: "BSN Hall, Platinum Block" },
+      { userId: rahul.id, title: "Utsav: Music audition registrations closing", category: "urgent", timeNotice: "Closes soon", eventDate: `${day(1)} • 10:30 AM`, venue: "Quadrangle Stage" },
+      { userId: rahul.id, title: "VTU Inter-Collegiate Debate certificate submitted", category: "portfolio", timeNotice: "Pending verification", eventDate: "AICTE Activity Points (10 pts requested)", venue: "Dean Academics Portal", isRead: true },
     ],
   });
 
@@ -335,6 +371,7 @@ async function main() {
     await prisma.stall.create({
       data: {
         stallNumber: s.stallNumber,
+        festTitle: `Protocol Week ${year}`, festDateRange,
         name: s.name,
         description: s.description,
         category: s.category,
@@ -352,6 +389,8 @@ async function main() {
       },
     });
   }
+
+  await prisma.$executeRaw`SELECT setval('stall_number_seq', (SELECT MAX("stallNumber"::bigint) + 1 FROM "Stall"), false)`;
 
   // 9. Audit Logs
   await prisma.auditLog.createMany({
@@ -379,7 +418,6 @@ async function main() {
     ],
   });
 
-  void pendingEvt1;
   console.log(
     "Seeded cleanly.\nLogins:\n" +
       "  student     rahul.cs22@bmsce.ac.in / bmsce123\n" +

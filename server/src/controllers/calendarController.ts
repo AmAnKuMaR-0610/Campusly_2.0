@@ -19,7 +19,7 @@ function dayNameIst(d: Date) {
 
 async function myEvents(userId: string) {
   const regs = await prisma.registration.findMany({
-    where: { userId },
+    where: { userId, event: { status: "APPROVED", completed: false, endTime: { gt: new Date() } } },
     include: {
       event: {
         include: { club: true, _count: { select: { registrations: true } } },
@@ -85,7 +85,7 @@ export const mine: RequestHandler = async (req, res) => {
   const savedOnlyRows =
     savedOnlyIds.length > 0
       ? await prisma.event.findMany({
-          where: { id: { in: savedOnlyIds }, status: "APPROVED" },
+          where: { id: { in: savedOnlyIds }, status: "APPROVED", completed: false, endTime: { gt: new Date() } },
           orderBy: { startTime: "asc" },
           include: { club: true, _count: { select: { registrations: true } } },
         })
@@ -136,7 +136,7 @@ export const mine: RequestHandler = async (req, res) => {
   ].sort((a, b) => a.startTimeIso.localeCompare(b.startTimeIso));
 
   const pastAttended = activities
-    .filter((a) => a.points > 0 && (a.status === "verified" || a.status === "pending"))
+    .filter((a) => a.status === "verified" && a.date <= new Date())
     .map((a) => ({
       id: a.id,
       eventId: a.eventId,
@@ -158,11 +158,12 @@ export const mine: RequestHandler = async (req, res) => {
       activityStatus: a.status,
     }));
 
-  const nextRow = rows[0] ?? null;
+  const nextRow = rows.find((e) => e.startTime > new Date()) ?? null;
+  const certificates = activities.filter((a) => a.proofUrl);
   const loggedPoints = activities
-    .filter((a) => a.status === "verified" || a.status === "pending")
+    .filter((a) => a.status === "verified")
     .reduce((s, a) => s + a.points, 0);
-  const verifiedCertificatesCount = activities.filter((a) => a.status === "verified").length;
+  const verifiedCertificatesCount = certificates.filter((a) => a.status === "verified").length;
 
   res.json({
     events,
@@ -185,7 +186,7 @@ export const mine: RequestHandler = async (req, res) => {
       completedCount: pastAttended.length,
       loggedPoints,
       verifiedCertificatesCount,
-      allVerified: pastAttended.length > 0 && activities.every((a) => a.status !== "rejected"),
+      allVerified: certificates.length > 0 && certificates.every((a) => a.status === "verified"),
     },
     timeline: upcomingTimeline,
     pastAttended,
@@ -223,23 +224,23 @@ export const toggleReminder: RequestHandler = async (req, res) => {
   }
 
   const next = !reg.reminderEnabled;
-  await prisma.registration.update({
-    where: { id: reg.id },
-    data: { reminderEnabled: next },
+  await prisma.$transaction(async (tx) => {
+    await tx.registration.update({ where: { id: reg.id }, data: { reminderEnabled: next } });
+    if (next) {
+      await tx.reminder.upsert({
+        where: { registrationId: reg.id },
+        update: { isRead: false },
+        create: {
+          registrationId: reg.id, userId, title: reg.event.title, category: "event",
+          timeNotice: "Saved to reminders",
+          eventDate: `${toDateOnly(reg.event.startTime)} • ${toTimeRange(reg.event.startTime, reg.event.endTime)}`,
+          venue: reg.event.venue,
+        },
+      });
+    } else {
+      await tx.reminder.deleteMany({ where: { registrationId: reg.id } });
+    }
   });
-
-  if (next) {
-    await prisma.reminder.create({
-      data: {
-        userId,
-        title: `Reminder set: ${reg.event.title}`,
-        category: "event",
-        timeNotice: "1 hour before start",
-        eventDate: `${toDisplayDate(reg.event.startTime).month} ${toDisplayDate(reg.event.startTime).day} • ${toTimeRange(reg.event.startTime, reg.event.endTime).split(" - ")[0]}`,
-        venue: reg.event.venue,
-      },
-    });
-  }
 
   res.json({ eventId, reminderEnabled: next });
 };

@@ -1,3 +1,4 @@
+import Dialog from '../components/Dialog';
 import { useEffect, useState } from 'react';
 import {
   FileCheck2,
@@ -23,6 +24,7 @@ export default function ProctorActivitiesPage() {
 
   const [activities, setActivities] = useState<PendingActivityItem[]>([]);
   const [pointsDraft, setPointsDraft] = useState<Record<string, number>>({});
+  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
@@ -46,6 +48,7 @@ export default function ProctorActivitiesPage() {
         if (!active) return;
         setActivities(res.activities);
         setTotalPages(res.totalPages);
+        if (page > res.totalPages) setPage(res.totalPages);
         const draft: Record<string, number> = {};
         for (const a of res.activities) draft[a.id] = a.points;
         setPointsDraft(draft);
@@ -60,7 +63,7 @@ export default function ProctorActivitiesPage() {
     return () => {
       active = false;
     };
-  }, [page]);
+  }, [page, revision]);
 
   const setActPoints = (id: string, val: number) => {
     const clamped = Math.max(0, Math.min(50, Math.floor(Number.isNaN(val) ? 0 : val)));
@@ -85,7 +88,8 @@ export default function ProctorActivitiesPage() {
     try {
       await decideProctorActivityApi(act.id, { status: 'verified', points: pts });
       showToast(`Verified "${act.title}" (+${pts} pts)`, 'success');
-      setActivities((prev) => prev.filter((a) => a.id !== act.id));
+      setLoading(true);
+      setRevision((n) => n + 1);
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
     } finally {
@@ -106,7 +110,8 @@ export default function ProctorActivitiesPage() {
         reason: rejectReason.trim(),
       });
       showToast(`Rejected "${rejectTarget.title}"`, 'info');
-      setActivities((prev) => prev.filter((a) => a.id !== rejectTarget.id));
+      setLoading(true);
+      setRevision((n) => n + 1);
       setRejectTarget(null);
       setRejectReason('');
     } catch (err) {
@@ -120,7 +125,7 @@ export default function ProctorActivitiesPage() {
     <div className="space-y-6">
       <div className="campus-card p-5">
         <div className="flex items-center gap-2 mb-1">
-          <span className="p-1.5 rounded-lg bg-emerald-600 text-white">
+          <span className="p-1.5 rounded-lg bg-emerald-800 text-white">
             <FileCheck2 size={16} />
           </span>
           <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)]">
@@ -141,19 +146,20 @@ export default function ProctorActivitiesPage() {
       )}
 
       {error && (
-        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-600 dark:text-rose-300 font-bold">
+        <div className="p-4 bg-rose-500/10 border border-rose-500/40 rounded-xl text-xs font-mono text-rose-800 dark:text-rose-300 font-bold">
           {error}
+          <button className="ml-3 underline" onClick={() => { setLoading(true); setRevision((n) => n + 1); }}>Retry</button>
         </div>
       )}
 
       {!loading && !error && activities.length === 0 && (
         <div className="campus-card p-8 text-center text-xs font-mono text-[var(--text-secondary)]">
-          All student activity proofs have been verified!
+          No activity proofs awaiting review.
         </div>
       )}
 
       <div className="space-y-4">
-        {activities.map((act) => {
+        {!loading && !error && activities.map((act) => {
           const pts = pointsDraft[act.id] ?? act.points;
           return (
             <div
@@ -161,7 +167,7 @@ export default function ProctorActivitiesPage() {
               className="campus-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
               <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
                   <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 font-bold">
                     {act.student.name} ({act.student.usn ?? act.student.email})
                   </span>
@@ -188,11 +194,11 @@ export default function ProctorActivitiesPage() {
                     {loadingProofId === act.id ? 'Loading…' : 'Preview Proof'}
                   </button>
                 ) : (
-                  <span className="text-[11px] font-mono text-[var(--text-secondary)] italic">No file attached</span>
+                  <span className="text-xs font-mono text-[var(--text-secondary)] italic">No file attached</span>
                 )}
 
                 <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] overflow-hidden">
-                  <button
+                  <button aria-label="Decrease points"
                     type="button"
                     onClick={() => setActPoints(act.id, pts - 1)}
                     className="px-2.5 py-1.5 hover:bg-[var(--surface)] border-r border-[var(--border)] text-[var(--text-primary)]"
@@ -200,14 +206,14 @@ export default function ProctorActivitiesPage() {
                     <Minus size={12} />
                   </button>
                   <input
-                    type="number"
+                    aria-label="Final points" type="number"
                     min={0}
                     max={50}
                     value={pts}
                     onChange={(e) => setActPoints(act.id, Number(e.target.value))}
                     className="w-11 text-center font-mono text-xs font-black bg-transparent py-1 text-[var(--text-primary)] focus:outline-none"
                   />
-                  <button
+                  <button aria-label="Increase points"
                     type="button"
                     onClick={() => setActPoints(act.id, pts + 1)}
                     className="px-2.5 py-1.5 hover:bg-[var(--surface)] border-l border-[var(--border)] text-[var(--text-primary)]"
@@ -223,7 +229,7 @@ export default function ProctorActivitiesPage() {
                     setRejectReason('');
                     setRejectTarget(act);
                   }}
-                  className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/40 rounded-full font-mono text-xs font-bold flex items-center gap-1"
+                  className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-800 dark:text-rose-300 border border-rose-500/40 rounded-full font-mono text-xs font-bold flex items-center gap-1"
                 >
                   <X size={13} /> Reject
                 </button>
@@ -231,7 +237,7 @@ export default function ProctorActivitiesPage() {
                   type="button"
                   disabled={busyId === act.id}
                   onClick={() => handleVerify(act)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full font-mono text-xs font-bold flex items-center gap-1"
+                  className="px-4 py-2 bg-emerald-800 hover:bg-emerald-700 text-white rounded-full font-mono text-xs font-bold flex items-center gap-1"
                 >
                   <Check size={13} /> Verify
                 </button>
@@ -267,9 +273,9 @@ export default function ProctorActivitiesPage() {
 
       {/* Proof Preview Modal */}
       {proofPreview && (
-        <div
+        <Dialog label="Review proof"
           className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => {
+          onDismiss={() => {
             proofPreview.revoke?.();
             setProofPreview(null);
           }}
@@ -280,7 +286,7 @@ export default function ProctorActivitiesPage() {
           >
             <div className="px-5 py-3 bg-[var(--surface-secondary)] border-b border-[var(--border)] flex items-center justify-between">
               <span className="font-mono text-xs font-bold truncate">{proofPreview.title}</span>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={() => {
                   proofPreview.revoke?.();
@@ -307,14 +313,14 @@ export default function ProctorActivitiesPage() {
               )}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Reject Reason Modal */}
       {rejectTarget && (
-        <div
+        <Dialog label="Reject activity"
           className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setRejectTarget(null)}
+          onDismiss={() => setRejectTarget(null)}
         >
           <div
             className="bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] rounded-[20px] shadow-2xl w-full max-w-md p-5 space-y-4"
@@ -324,7 +330,7 @@ export default function ProctorActivitiesPage() {
               Reject Activity: {rejectTarget.title}
             </h3>
             <form onSubmit={handleConfirmReject} className="space-y-3 text-xs font-mono">
-              <textarea
+              <textarea aria-label="Rejection reason"
                 required
                 minLength={3}
                 rows={3}
@@ -344,14 +350,14 @@ export default function ProctorActivitiesPage() {
                 <button
                   type="submit"
                   disabled={busyId === rejectTarget.id}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-full font-bold"
+                  className="px-4 py-2 bg-rose-800 hover:bg-rose-700 text-white rounded-full font-bold"
                 >
                   Confirm Rejection
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

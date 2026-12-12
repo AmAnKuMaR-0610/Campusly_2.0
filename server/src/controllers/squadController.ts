@@ -14,12 +14,26 @@ const dto = (s: Row) => ({
 });
 
 export const list: RequestHandler = async (req, res) => {
-  const category = typeof req.query.category === "string" && req.query.category !== "all" ? req.query.category : undefined;
-  const rows = await prisma.squad.findMany({
-    where: { slotsOpen: { gt: 0 }, ...(category ? { category: category as any } : {}) },
-    orderBy: { createdAt: "desc" }, include: { author: true },
+  const { category, page, limit } = z.object({
+    category: z.enum(["all", "hackathon", "design", "robotics", "paper"]).default("all"),
+    page: z.coerce.number().int().positive().default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(12),
+  }).parse(req.query);
+  const where = { slotsOpen: { gt: 0 }, ...(category !== "all" ? { category } : {}) };
+  const [rows, total] = await Promise.all([
+    prisma.squad.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      include: { author: true }, take: limit, skip: (page - 1) * limit }),
+    prisma.squad.count({ where }),
+  ]);
+  res.json({ squads: rows.map(dto), total, page, totalPages: Math.max(1, Math.ceil(total / limit)) });
+};
+
+export const close: RequestHandler = async (req, res) => {
+  const result = await prisma.squad.updateMany({
+    where: { id: req.params.id as string, authorId: req.user!.id }, data: { slotsOpen: 0 },
   });
-  res.json({ squads: rows.map(dto) });
+  if (!result.count) throw new HttpError(404, "Your request could not be found.");
+  res.status(204).end();
 };
 
 export const create: RequestHandler = async (req, res) => {
