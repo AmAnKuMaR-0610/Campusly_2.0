@@ -3,7 +3,6 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle2,
-  Download,
   Bell,
   BellRing,
   MapPin,
@@ -11,7 +10,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  downloadCalendarIcs,
   fetchMyCalendar,
   getErrorMessage,
   resolveCalendarClashApi,
@@ -67,7 +65,6 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'past' | 'clashes'>('all');
-  const [exporting, setExporting] = useState(false);
 
   const [clashModal, setClashModal] = useState<{
     keepEventId: string;
@@ -131,18 +128,6 @@ export default function CalendarPage() {
     if (activeTab === 'clashes') return clashesList;
     return timeline;
   }, [activeTab, timeline, pastAttended, clashesList]);
-
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      await downloadCalendarIcs();
-      showToast('Calendar exported as campusly-schedule.ics', 'success');
-    } catch (err) {
-      showToast(getErrorMessage(err), 'error');
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const handleToggleReminder = async (item: CalendarTimelineItem) => {
     if (!item.eventId) return;
@@ -214,25 +199,13 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            My Schedule &amp; Timeline
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Visual timetable of registered events, schedule overlaps, and attended history.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void handleExport()}
-          disabled={exporting}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors shadow-[var(--shadow-card)] self-start sm:self-auto whitespace-nowrap shrink-0"
-        >
-          <Download size={14} />
-          {exporting ? 'Exporting...' : 'Export to GCal (.ics)'}
-        </button>
+      <div>
+        <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          My Schedule &amp; Timeline
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)] mt-1">
+          Visual timetable of registered events, schedule overlaps, and attended history.
+        </p>
       </div>
 
       {loading ? (

@@ -19,7 +19,6 @@ import {
   ShieldCheck,
   GraduationCap,
   FileCheck2,
-  ChevronDown,
   ArrowRight,
   Sparkles,
 } from 'lucide-react';
@@ -50,7 +49,6 @@ export default function DashboardLayout() {
     : themePref === 'dark';
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isCampusOpen, setIsCampusOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   // Unified Cmd+K search modal
@@ -90,7 +88,6 @@ export default function DashboardLayout() {
         setIsSearchOpen(true);
       } else if (e.key === 'Escape') {
         setIsSearchOpen(false);
-        setIsCampusOpen(false);
         setIsUserMenuOpen(false);
       }
     };
@@ -140,17 +137,6 @@ export default function DashboardLayout() {
       setUserState(updated);
     } catch {
       // Theme still persisted locally even if offline
-    }
-  };
-
-  const handleCampusSelect = async (campus: string) => {
-    setIsCampusOpen(false);
-    if (!user || user.campus === campus) return;
-    try {
-      const updated = await updateProfileApi({ campus });
-      setUserState(updated);
-    } catch {
-      // Non-blocking
     }
   };
 
@@ -475,37 +461,6 @@ export default function DashboardLayout() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {/* Campus Selector */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsCampusOpen((p) => !p)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors shadow-[var(--shadow-card)]"
-              >
-                <span>{user?.campus || 'BMSCE'}</span>
-                <ChevronDown size={13} className="text-[var(--text-secondary)]" />
-              </button>
-
-              {isCampusOpen && (
-                <div className="absolute right-0 mt-2 w-48 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] shadow-xl p-1.5 z-50">
-                  {['BMSCE', 'BMSCE Basavanagudi', 'BMSCE Hostels'].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => handleCampusSelect(c)}
-                      className={`w-full text-left px-3 py-2 rounded-[10px] text-xs font-medium transition-colors ${
-                        (user?.campus || 'BMSCE') === c
-                          ? 'bg-[var(--accent-light)] text-[var(--accent)] font-semibold'
-                          : 'text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]'
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
             {/* Theme Toggle */}
             <button
               type="button"

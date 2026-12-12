@@ -106,7 +106,6 @@ export interface UpdateProfileInput {
   branch?: string | null;
   semester?: number | null;
   gradYear?: number | null;
-  campus?: string;
   themePreference?: 'light' | 'dark';
   emailReminders?: boolean;
   clashWarnings?: boolean;
@@ -254,18 +253,6 @@ export const toggleCalendarReminderApi = async (
   eventId: string
 ): Promise<{ eventId: string; reminderEnabled: boolean }> =>
   (await api.post(`/calendar/${eventId}/reminder`)).data;
-
-export const downloadCalendarIcs = async (): Promise<void> => {
-  const res = await api.get('/calendar/export.ics', { responseType: 'blob' });
-  const url = URL.createObjectURL(res.data);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'campusly-schedule.ics';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-};
 
 /* ---- Portfolio & Activities ---- */
 export const fetchPortfolio = async (): Promise<PortfolioData> =>
