@@ -189,6 +189,7 @@ export default function CoordinatorPage() {
           <button
             key={st}
             type="button"
+            aria-pressed={statusFilter === st}
             onClick={() => setStatusFilter(st)}
             className={`px-3.5 py-1.5 rounded-full shrink-0 ${
               statusFilter === st ? 'campus-chip-active shadow-sm' : 'campus-chip'

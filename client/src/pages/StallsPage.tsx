@@ -295,6 +295,7 @@ export default function StallsPage() {
               <button
                 key={key}
                 type="button"
+                aria-pressed={selectedCategory === key}
                 onClick={() => { setSelectedCategory(key); setPage(1); }}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                   active
@@ -328,6 +329,7 @@ export default function StallsPage() {
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar text-xs">
         <button
           type="button"
+          aria-pressed={selectedZone === 'all'}
           onClick={() => { setSelectedZone('all'); setPage(1); }}
           className={`px-3.5 py-1.5 rounded-full font-semibold whitespace-nowrap transition-colors ${
             selectedZone === 'all'
@@ -344,6 +346,7 @@ export default function StallsPage() {
             <button
               key={z}
               type="button"
+              aria-pressed={selectedZone === z}
               onClick={() => { setSelectedZone(z); setPage(1); }}
               className={`px-3.5 py-1.5 rounded-full font-medium whitespace-nowrap transition-colors ${
                 active

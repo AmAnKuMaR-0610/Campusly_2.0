@@ -176,6 +176,7 @@ export default function FindTeammatePage() {
           <button
             key={cat}
             type="button"
+            aria-pressed={filter === cat}
             onClick={() => { setFilter(cat); setPage(1); }}
             className={`text-xs font-semibold px-4 py-1.5 rounded-full capitalize shrink-0 ${
               filter === cat ? 'campus-chip-active shadow-sm' : 'campus-chip'

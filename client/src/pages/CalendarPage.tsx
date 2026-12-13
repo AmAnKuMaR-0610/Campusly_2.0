@@ -1,4 +1,6 @@
 import Dialog from '../components/Dialog';
+import { Link } from 'react-router-dom';
+import PageLoadError from '../components/PageLoadError';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Clock,
@@ -132,10 +134,6 @@ export default function CalendarPage() {
 
   const handleToggleReminder = async (item: CalendarTimelineItem) => {
     if (!item.eventId) return;
-    if (item.slotStatus === 'saved') {
-      showToast('Register for this saved session first to enable reminders', 'info');
-      return;
-    }
     try {
       const res = await toggleCalendarReminderApi(item.eventId);
       setData((prev) =>
@@ -201,31 +199,22 @@ export default function CalendarPage() {
     <div className="space-y-6 pb-12">
       {/* Header */}
       <div>
-        <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+        <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-balance text-[var(--text-primary)]">
           My Schedule &amp; Timeline
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Visual timetable of registered events, schedule overlaps, and attended history.
+          Review your registrations, saved sessions and past activities.
         </p>
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div role="status" aria-label="Loading calendar" className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[1, 2, 3].map((n) => (
             <div key={n} className="campus-card h-36 animate-pulse p-5" />
           ))}
         </div>
       ) : error ? (
-        <div className="campus-card p-8 text-center space-y-3">
-          <p className="text-sm text-rose-800 dark:text-rose-400">{error}</p>
-          <button
-            type="button"
-            onClick={() => void loadCalendar()}
-            className="px-4 py-2 rounded-xl bg-[var(--action)] text-white text-xs font-semibold"
-          >
-            Retry
-          </button>
-        </div>
+        <PageLoadError section="Your calendar" message={error} onRetry={loadCalendar} />
       ) : (
         <>
           {/* 3 KPI Summary Cards */}
@@ -238,7 +227,7 @@ export default function CalendarPage() {
                 </span>
                 {kpi?.nextEvent ? (
                   <>
-                    <h2 className="font-display font-bold text-base text-[var(--text-primary)] mt-2 truncate">
+                    <h2 className="font-display font-bold text-base text-[var(--text-primary)] mt-2 break-words">
                       {kpi.nextEvent.title}
                     </h2>
                     <p className="text-xs text-[var(--text-secondary)] mt-1">
@@ -248,15 +237,17 @@ export default function CalendarPage() {
                     </p>
                   </>
                 ) : (
-                  <p className="text-xs text-[var(--text-secondary)] mt-2">
-                    No upcoming confirmed sessions yet.
-                  </p>
+                  <h2 className="font-display font-bold text-base mt-2">{upcomingRegisteredCount ? 'Sessions in progress' : 'No upcoming registrations'}</h2>
                 )}
               </div>
-              {kpi?.nextEvent && (
+              {kpi?.nextEvent ? (
                 <p className="mt-3 text-xs font-medium text-emerald-800 dark:text-emerald-300">
                   ● {kpi.nextEvent.seatLabel}
                 </p>
+              ) : (
+                <Link to="/dashboard" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline self-start">
+                  Browse events <ArrowRight size={14} />
+                </Link>
               )}
             </div>
 
@@ -274,7 +265,7 @@ export default function CalendarPage() {
                     <AlertTriangle size={12} className="shrink-0" /> Schedule Overlaps
                   </span>
                   {(kpi?.conflictCount ?? 0) > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-semibold whitespace-nowrap shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-800 dark:text-rose-300 text-xs font-semibold whitespace-nowrap shrink-0">
                       Action Required
                     </span>
                   )}
@@ -320,28 +311,27 @@ export default function CalendarPage() {
                   <CheckCircle2 size={12} /> Completed Participation
                 </span>
                 <h2 className="font-display font-bold text-base text-[var(--text-primary)] mt-2">
-                  {kpi?.completedCount ?? 0} Events Attended
+                  {kpi?.completedCount ?? 0} {kpi?.completedCount === 1 ? 'event' : 'events'} attended
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
                   {kpi?.loggedPoints ?? 0} verified AICTE activity points
                 </p>
               </div>
-              <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 size={13} />
-                {kpi?.allVerified
-                  ? 'All certificates verified in portfolio'
-                  : 'Track verification inside Portfolio'}
+              <p className="mt-3 text-xs font-semibold">
+                <Link className="inline-flex items-center gap-1.5 text-[var(--accent)] hover:underline" to="/dashboard/portfolio">
+                  {kpi?.allVerified ? 'View verified certificates' : 'View Portfolio'} <ArrowRight size={14} />
+                </Link>
               </p>
             </div>
           </div>
 
           {/* Filter Tabs + Semester Tag */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <div role="group" aria-label="Schedule filters" className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
               {[
-                { key: 'all', label: `All Timeline (${timeline.length})` },
+                { key: 'all', label: `Schedule (${timeline.length})` },
                 { key: 'upcoming', label: `Upcoming (${upcomingRegisteredCount})` },
-                { key: 'past', label: `Past Attended (${pastAttended.length})` },
+                { key: 'past', label: `Attended (${pastAttended.length})` },
                 { key: 'clashes', label: `Clashes (${clashesList.length})` },
               ].map((t) => {
                 const active = activeTab === t.key;
@@ -349,8 +339,9 @@ export default function CalendarPage() {
                   <button
                     key={t.key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setActiveTab(t.key as typeof activeTab)}
-                    className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
+                    className={`px-2 sm:px-4 py-3 sm:py-2 rounded-full text-xs font-semibold transition-colors ${
                       active
                         ? 'bg-[#29252A] text-white dark:bg-[var(--action)] dark:text-white shadow-sm'
                         : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] hover:text-[var(--text-primary)]'
@@ -369,17 +360,23 @@ export default function CalendarPage() {
 
           {/* Vertical Timeline Feed */}
           {displayedItems.length === 0 ? (
-            <div className="campus-card p-12 text-center space-y-2">
-              <p className="font-display font-bold text-base">Nothing in this timeline view</p>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Register for or bookmark events from the Events Feed to populate your schedule.
+            <div role="status" className="campus-card p-8 sm:p-12 text-center space-y-2">
+              <h2 className="font-display font-bold text-base">
+                {activeTab === 'clashes' ? 'No schedule conflicts' : activeTab === 'past'
+                  ? 'No verified activities yet' : activeTab === 'upcoming' ? 'No upcoming registrations' : 'Your schedule is empty'}
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                {activeTab === 'clashes' ? 'Any overlapping registrations will appear here.'
+                  : activeTab === 'past' ? 'Verified activities will appear here after attendance or certificate approval.'
+                  : activeTab === 'upcoming' ? 'Register for an event to see it here.'
+                  : 'Register for an event or save one from the Events Feed to see it here.'}
               </p>
             </div>
           ) : (
             <div className="relative pl-6 sm:pl-8 space-y-5 before:content-[''] before:absolute before:left-[9px] sm:before:left-[11px] before:top-4 before:bottom-4 before:w-[2px] before:bg-[var(--border)]">
               {displayedItems.map((item) => {
                 const tint = slotHeaderTint(item);
-                const headerTitle = `${item.club.toUpperCase()} // ${item.department.toUpperCase()} • ${item.dayName}`;
+                const headerTitle = `${item.club.toUpperCase()}${item.department ? ' · ' + item.department.toUpperCase() : ''} · ${item.dayName}`;
 
                 return (
                   <div key={`${item.slotStatus}-${item.id}`} className="relative">
@@ -391,10 +388,10 @@ export default function CalendarPage() {
                     <article className="campus-card overflow-hidden">
                       {/* Header Strip */}
                       <div
-                        className={`${tint.barBg} px-4 py-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)]/60`}
+                        className={`${tint.barBg} px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]/60`}
                       >
                         <span
-                          className={`text-xs font-mono font-bold tracking-wide truncate ${tint.clubText}`}
+                          className={`text-xs font-mono font-bold tracking-wide break-words min-w-0 ${tint.clubText}`}
                         >
                           {headerTitle}
                         </span>
@@ -408,7 +405,7 @@ export default function CalendarPage() {
                       {/* Card Content */}
                       <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
-                          <div className="w-12 h-13 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex flex-col items-center justify-center shrink-0 py-1.5">
+                          <div className="w-12 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex flex-col items-center justify-center shrink-0 py-1.5">
                             <span className="text-xs font-mono font-semibold text-[var(--text-secondary)] uppercase leading-none">
                               {item.displayDate.month}
                             </span>
@@ -418,7 +415,7 @@ export default function CalendarPage() {
                           </div>
 
                           <div className="min-w-0 space-y-1.5">
-                            <h3 className="font-display font-bold text-base text-[var(--text-primary)] truncate">
+                            <h3 className="font-display font-bold text-base text-[var(--text-primary)] break-words">
                               {item.title}
                             </h3>
 
@@ -435,15 +432,20 @@ export default function CalendarPage() {
                             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
                               <span className="inline-flex items-center gap-1">
                                 <Clock size={12} /> {item.time}
+                                {item.endTimeIso.slice(0, 10) !== item.startTimeIso.slice(0, 10) && (
+                                  <span>(ends {new Date(item.endTimeIso).toLocaleDateString('en-GB', {
+                                    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short',
+                                  })})</span>
+                                )}
                               </span>
-                              <span className="inline-flex items-center gap-1">
-                                <MapPin size={12} /> {item.venue}
+                              <span className="inline-flex items-center gap-1 break-words min-w-0">
+                                <MapPin className="shrink-0" size={12} /> {item.venue}
                               </span>
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                        <div className="flex flex-wrap items-center gap-3 shrink-0 self-end sm:self-center">
                           <span className="text-xs font-mono font-semibold text-emerald-800 dark:text-emerald-300">
                             +{item.points} Pts
                           </span>
@@ -456,9 +458,12 @@ export default function CalendarPage() {
                             >
                               Resolve Clash
                             </button>
+                          ) : item.slotStatus === 'saved' ? (
+                            <span className="text-xs text-[var(--text-secondary)]">Register to set a reminder</span>
                           ) : item.slotStatus !== 'attended' ? (
                             <button
                               type="button"
+                              aria-pressed={item.reminderEnabled}
                               onClick={() => void handleToggleReminder(item)}
                               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full border text-xs font-semibold transition-colors ${
                                 item.reminderEnabled
@@ -500,7 +505,7 @@ export default function CalendarPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-xs font-mono font-bold uppercase text-amber-600">
+                <span className="text-xs font-mono font-bold uppercase text-amber-800 dark:text-amber-300">
                   Resolve Schedule Clash ({clashModal.overlapLabel})
                 </span>
                 <h2 className="font-display text-lg font-bold mt-0.5">
@@ -546,7 +551,7 @@ export default function CalendarPage() {
                 }
                 className="w-full text-left p-3.5 rounded-[14px] border border-[var(--border)] bg-[var(--surface-secondary)] hover:border-[var(--accent)] transition-colors"
               >
-                <span className="text-xs font-mono font-bold text-amber-600 uppercase">
+                <span className="text-xs font-mono font-bold text-amber-800 dark:text-amber-300 uppercase">
                   Option B — Keep Instead
                 </span>
                 <p className="font-semibold text-sm text-[var(--text-primary)] mt-0.5">

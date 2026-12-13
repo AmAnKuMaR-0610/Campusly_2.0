@@ -210,6 +210,7 @@ export default function ProctorPage() {
         <div className="flex flex-wrap gap-2 font-mono text-xs font-bold">
           <button
             type="button"
+            aria-pressed={tab === 'events'}
             onClick={() => {
               if (tab !== 'events') setLoading(true);
               setTab('events');
@@ -223,6 +224,7 @@ export default function ProctorPage() {
           </button>
           <button
             type="button"
+            aria-pressed={tab === 'stalls'}
             onClick={() => {
               if (tab !== 'stalls') setLoading(true);
               setTab('stalls');
@@ -236,6 +238,7 @@ export default function ProctorPage() {
           </button>
           <button
             type="button"
+            aria-pressed={tab === 'audit'}
             onClick={() => {
               if (tab !== 'audit') setLoading(true);
               setTab('audit');

@@ -1,5 +1,6 @@
 import { campusDate } from '../utils/campusDate';
 import Dialog from '../components/Dialog';
+import PageLoadError from '../components/PageLoadError';
 import DocumentPreview from '../components/DocumentPreview';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -202,11 +203,11 @@ export default function PortfolioPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-balance text-[var(--text-primary)]">
             Activity Points &amp; Portfolio
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            AICTE activity verification and extracurricular certificate vault.
+            Track your verified AICTE points and review your certificates.
           </p>
         </div>
 
@@ -220,21 +221,12 @@ export default function PortfolioPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div role="status" aria-label="Loading portfolio" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-4 campus-card h-44 animate-pulse" />
           <div className="lg:col-span-8 campus-card h-44 animate-pulse" />
         </div>
       ) : error ? (
-        <div className="campus-card p-8 text-center space-y-3">
-          <p className="text-sm text-rose-800 dark:text-rose-400">{error}</p>
-          <button
-            type="button"
-            onClick={reloadPortfolio}
-            className="px-4 py-2 rounded-xl bg-[var(--action)] text-white text-xs font-semibold"
-          >
-            Retry
-          </button>
-        </div>
+        <PageLoadError section="Your portfolio" message={error} onRetry={reloadPortfolio} />
       ) : (
         <>
           {/* Top Dashboard Row */}
@@ -246,7 +238,7 @@ export default function PortfolioPage() {
                   <Award size={13} /> Activity Points
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
-                  Active
+                  {progressPct}% complete
                 </span>
               </div>
 
@@ -260,7 +252,8 @@ export default function PortfolioPage() {
                   </span>
                 </div>
 
-                <div className="w-full h-2 bg-[var(--surface-secondary)] rounded-full overflow-hidden mt-3">
+                <div role="progressbar" aria-label="Verified activity points" aria-valuenow={verifiedPoints} aria-valuemin={0} aria-valuemax={Math.max(requiredPoints, verifiedPoints)} aria-valuetext={`${verifiedPoints} of ${requiredPoints} points`}
+                  className="w-full h-2 bg-[var(--surface-secondary)] rounded-full overflow-hidden mt-3">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent)' }}
@@ -269,7 +262,7 @@ export default function PortfolioPage() {
               </div>
 
               <p className="text-xs text-[var(--text-secondary)]">
-                {remaining} pts to 8th sem clearance
+                {remaining ? `${remaining} points to reach your target` : 'Activity points target reached'}
               </p>
             </div>
 
@@ -277,49 +270,49 @@ export default function PortfolioPage() {
             <div className="lg:col-span-8 campus-card p-5 flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display font-bold text-sm text-[var(--text-primary)]">
-                  Summary &amp; Clearance Status
+                  Points and documents
                 </h2>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  Verified credit
-                </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-4">
-                <div className="p-4 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-center">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-3 my-4">
+                <div className="px-1 py-3 sm:p-4 rounded-[14px] bg-emerald-500/10 border border-emerald-500/20 text-center">
                   <span className="block text-xs font-medium text-emerald-800 dark:text-emerald-300">
                     Verified
                   </span>
-                  <span className="block font-display text-xl font-bold text-emerald-800 dark:text-emerald-300 mt-1">
+                  <span className="block font-display text-lg sm:text-xl font-bold text-emerald-800 dark:text-emerald-300 mt-1">
                     {verifiedPoints} pts
                   </span>
                 </div>
 
-                <div className="p-4 rounded-[14px] bg-amber-500/10 border border-amber-500/20 text-center">
+                <div className="px-1 py-3 sm:p-4 rounded-[14px] bg-amber-500/10 border border-amber-500/20 text-center">
                   <span className="block text-xs font-medium text-amber-900 dark:text-amber-300">
-                    Pending Review
+                    Pending
                   </span>
-                  <span className="block font-display text-xl font-bold text-amber-900 dark:text-amber-300 mt-1">
+                  <span className="block font-display text-lg sm:text-xl font-bold text-amber-900 dark:text-amber-300 mt-1">
                     {pendingPoints} pts
                   </span>
                 </div>
 
-                <div className="p-4 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] text-center">
+                <div className="px-1 py-3 sm:p-4 rounded-[14px] bg-[var(--surface-secondary)] border border-[var(--border)] text-center">
                   <span className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Certificates
+                    Documents
                   </span>
-                  <span className="block font-display text-xl font-bold text-[var(--text-primary)] mt-1">
-                    {certificates.length} {certificates.length === 1 ? 'document' : 'documents'}
+                  <span className="block font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] mt-1">
+                    {certificates.length}
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300">
-                  <CheckCircle2 size={13} />
-                  {data?.domainHealth === 'healthy'
-                    ? 'Domain distribution healthy'
-                    : 'Add another category to diversify domain distribution'}
-                </span>
+                {data?.domainHealth === 'healthy' ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 size={13} /> Verified across multiple categories
+                  </span>
+                ) : (
+                  <span className="text-[var(--text-secondary)]">
+                    {verifiedPoints ? 'Add activities in another category to diversify your portfolio.' : 'Only verified points count toward your target.'}
+                  </span>
+                )}
                 <span className="text-[var(--text-secondary)]">
                   {data?.semesterPace || 'Semester pace unavailable'}
                 </span>
@@ -327,11 +320,11 @@ export default function PortfolioPage() {
             </div>
           </div>
 
-          {/* Participated Events Ledger */}
+          {/* Activity history Ledger */}
           <section className="campus-card overflow-hidden">
             <div className="px-5 py-4 border-b border-[var(--border)] flex items-center justify-between">
               <h2 className="font-display font-bold text-sm text-[var(--text-primary)]">
-                Participated Events
+                Activity history
               </h2>
               <span className="text-xs text-[var(--text-secondary)]">
                 Showing {visibleActivities.length} of {activities.length}
@@ -340,14 +333,13 @@ export default function PortfolioPage() {
 
             {activities.length === 0 ? (
               <div className="p-10 text-center text-xs text-[var(--text-secondary)]">
-                No participated events or certificates logged yet. Click &ldquo;+ Add Certificate&rdquo;
-                to submit one.
+                Your event credits and certificate submissions will appear here.
               </div>
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
+                  <table aria-label="Activity history" className="w-full text-left border-collapse max-sm:block">
+                    <thead className="max-sm:sr-only">
                       <tr className="border-b border-[var(--border)] text-xs font-medium text-[var(--text-secondary)]">
                         <th className="py-3 px-5 w-16">Status</th>
                         <th className="py-3 px-4">Event Name</th>
@@ -355,13 +347,13 @@ export default function PortfolioPage() {
                         <th className="py-3 px-5 text-right">Points</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--border)]/70 text-xs">
+                    <tbody className="max-sm:block divide-y divide-[var(--border)]/70 text-xs">
                       {visibleActivities.map((act) => (
                         <tr
                           key={act.id}
-                          className="hover:bg-[var(--surface-secondary)]/50 transition-colors"
+                          className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:px-4 max-sm:py-3 hover:bg-[var(--surface-secondary)]/50 transition-colors"
                         >
-                          <td className="py-3.5 px-5">
+                          <td className="hidden sm:table-cell py-3.5 px-5">
                             <span
                               className={`inline-block w-2.5 h-2.5 rounded-full ${
                                 act.status === 'verified'
@@ -372,8 +364,8 @@ export default function PortfolioPage() {
                               }`}
                             />
                           </td>
-                          <td className="py-3.5 px-4">
-                            <p className="font-semibold text-[var(--text-primary)]">{act.title}</p>
+                          <td className="min-w-0 sm:py-3.5 sm:px-4">
+                            <p className="font-semibold text-[var(--text-primary)] break-words">{act.title}</p>
                             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                               {act.category}
                               {act.rejectionReason && (
@@ -383,24 +375,24 @@ export default function PortfolioPage() {
                               )}
                             </p>
                           </td>
-                          <td className="py-3.5 px-4 text-[var(--text-secondary)] whitespace-nowrap">
+                          <td className="max-sm:col-start-1 max-sm:mt-1 sm:py-3.5 sm:px-4 text-[var(--text-secondary)] whitespace-nowrap">
                             {new Date(`${act.date}T00:00:00`).toLocaleDateString('en-GB', {
                               day: '2-digit',
                               month: 'short',
                               year: 'numeric',
                             })}
                           </td>
-                          <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-2">
+                          <td className="max-sm:row-start-1 max-sm:col-start-2 max-sm:row-span-2 sm:py-3.5 sm:px-5 text-right whitespace-nowrap">
+                            <div className="inline-flex max-sm:flex-col max-sm:items-end sm:items-center gap-2">
                               <span className="font-mono font-bold text-[var(--text-primary)]">
-                                +{act.points}
+                                {act.status === 'verified' ? '+' : ''}{act.points} pts
                               </span>
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                                   act.status === 'verified'
                                     ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
                                     : act.status === 'rejected'
-                                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
                                     : 'bg-amber-500/15 text-amber-900 dark:text-amber-300'
                                 }`}
                               >
@@ -421,6 +413,7 @@ export default function PortfolioPage() {
                 {activities.length > 3 && (
                   <button
                     type="button"
+                    aria-expanded={expanded}
                     onClick={() => setExpanded((p) => !p)}
                     className="w-full py-3 border-t border-[var(--border)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]/60 flex items-center justify-center gap-1.5 transition-colors"
                   >
@@ -480,7 +473,7 @@ export default function PortfolioPage() {
                     </div>
                     <div className="p-3 w-full flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--accent)]">
+                        <p className="text-xs font-semibold text-[var(--text-primary)] break-words group-hover:text-[var(--accent)]">
                           {cert.title}
                         </p>
                         <p className="text-xs text-[var(--text-secondary)]">{cert.date}</p>

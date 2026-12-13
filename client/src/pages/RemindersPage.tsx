@@ -126,6 +126,7 @@ export default function RemindersPage() {
       <div className="flex items-center gap-2 font-mono text-xs font-bold">
         <button
           type="button"
+          aria-pressed={activeFilter === 'all'}
           onClick={() => setActiveFilter('all')}
           className={`px-4 py-1.5 rounded-full transition-all ${
             activeFilter === 'all' ? 'campus-chip-active shadow-sm' : 'campus-chip'
@@ -135,6 +136,7 @@ export default function RemindersPage() {
         </button>
         <button
           type="button"
+          aria-pressed={activeFilter === 'unread'}
           onClick={() => setActiveFilter('unread')}
           className={`px-4 py-1.5 rounded-full transition-all ${
             activeFilter === 'unread' ? 'campus-chip-active shadow-sm' : 'campus-chip'

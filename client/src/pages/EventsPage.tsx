@@ -373,6 +373,7 @@ export default function EventsPage() {
               <button
                 key={key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setSelectedCategory(key);
                   setPage(1);
@@ -408,6 +409,7 @@ export default function EventsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              aria-pressed={onlySaved}
               onClick={() => {
                 setOnlySaved((p) => !p);
                 setPage(1);
@@ -423,6 +425,7 @@ export default function EventsPage() {
 
             <button
               type="button"
+              aria-pressed={onlyAvailableSeats}
               onClick={() => {
                 setOnlyAvailableSeats((p) => !p);
                 setPage(1);
@@ -438,6 +441,7 @@ export default function EventsPage() {
 
             <button
               type="button"
+              aria-pressed={onlyHighPoints}
               onClick={() => {
                 setOnlyHighPoints((p) => !p);
                 setPage(1);

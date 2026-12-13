@@ -230,6 +230,7 @@ export default function ClubsPage() {
 
           <button
             type="button"
+            aria-pressed={auditionsOpen}
             onClick={() => setAuditionsOpen((p) => !p)}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${
               auditionsOpen
@@ -263,6 +264,7 @@ export default function ClubsPage() {
             <button
               key={key}
               type="button"
+              aria-pressed={selectedCategory === key}
               onClick={() => setSelectedCategory(key)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                 active

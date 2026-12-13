@@ -68,7 +68,7 @@
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   }
 
-  .campus-card:hover {
+  .campus-card:is(button, a, .cursor-pointer):hover {
     transform: translateY(-3px);
     box-shadow: var(--shadow-card-hover);
   }
@@ -193,5 +193,5 @@ button[aria-label] { min-height: 28px; min-width: 28px; }
     animation: none !important;
     scroll-behavior: auto !important;
   }
-  .campus-card:hover { transform: none; }
+  .campus-card:is(button, a, .cursor-pointer):hover { transform: none; }
 }
